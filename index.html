@@ -1,0 +1,924 @@
+<title>St. Matthew: A Reindeer's Journey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout: full-bleed 3D island; field-journal panels float at the corners. Single dark subarctic look. */
+:root{
+  --ink:#0e1a20;
+  --panel:rgba(14,26,32,.78);
+  --panel-solid:#13232b;
+  --line:rgba(207,214,154,.22);
+  --fg:#ecefe9;
+  --muted:#a7b6b4;
+  --lichen:#cfd69a;
+  --rust:#d08a5c;
+  --sea:#7fb2c6;
+  --warn:#e3a95c;
+  --danger:#e07a68;
+  --font-display:"Alegreya",Georgia,"Times New Roman",serif;
+  --font-ui:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --ui-scale:1;
+  color-scheme:dark;
+}
+:root.hc{--panel:rgba(5,10,12,.96);--line:rgba(236,239,233,.6);--muted:#d6dedc}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{background:var(--ink);color:var(--fg);font-family:var(--font-ui);font-size:calc(15px*var(--ui-scale));-webkit-user-select:none;user-select:none;touch-action:none}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%;outline:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--lichen);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.lbl{font-size:.78em;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+.hud-tl{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));padding:10px 14px;min-width:210px;max-width:min(300px,60vw)}
+.who{font-family:var(--font-display);font-size:1.35em;font-weight:700;line-height:1.1}
+.gen{font-family:var(--font-ui);font-weight:500;font-size:.62em;color:var(--lichen);letter-spacing:.08em;text-transform:uppercase;margin-left:6px;vertical-align:middle}
+.age{color:var(--muted);margin-top:2px}
+.season{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-weight:600}
+.season span:last-child{color:var(--sea);font-weight:500;text-align:right}
+.sbar{height:4px;background:rgba(255,255,255,.12);border-radius:2px;margin-top:5px;overflow:hidden}
+.sbar i{display:block;height:100%;width:0;background:var(--lichen)}
+.hud-bl{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:10px 14px;width:min(270px,46vw);display:grid;gap:7px}
+.meter{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.meter .lbl{grid-column:1}
+.meter b{grid-column:2;font-variant-numeric:tabular-nums;font-weight:600;font-size:.9em}
+.meter .bar{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.meter .bar i{display:block;height:100%;width:50%;border-radius:3px;transition:width .4s}
+#mEnergy i{background:var(--rust)}#mCond i{background:var(--sea)}#mLichen i{background:var(--lichen)}
+.herdline{font-size:.95em;line-height:1.3}
+.herdline b{font-family:var(--font-display);font-size:1.45em;font-variant-numeric:tabular-nums}
+.herdline span{color:var(--muted)}
+.hud-br{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:6px}
+#minimap{display:block;width:calc(190px*var(--ui-scale));height:auto;aspect-ratio:381/351;max-width:34vw;cursor:crosshair;border-radius:4px}
+.hud-tr{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px}
+.iconbtn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-weight:600;letter-spacing:.04em}
+.iconbtn:hover{border-color:var(--lichen)}
+.actions{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 560px)}
+.act{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:7px 10px 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;font-weight:600}
+.act kbd{font-family:var(--font-ui);font-size:.72em;color:var(--muted);font-weight:500;border:1px solid var(--line);border-radius:3px;padding:0 5px;margin-top:3px}
+.act:hover{border-color:var(--lichen)}
+.act.on{background:rgba(207,214,154,.22);border-color:var(--lichen)}
+#prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:6px 12px;font-weight:600;pointer-events:none}
+#toasts{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;gap:6px;width:min(460px,calc(100vw - 32px - 2*min(300px,60vw)));pointer-events:none;justify-items:center}
+.toast{padding:8px 14px;font-size:1.02em;line-height:1.35;text-align:center;animation:tin .35s ease-out}
+.toast.big{font-family:var(--font-display);font-size:1.6em;font-weight:700;padding:10px 20px}
+.toast.memory{border-color:var(--sea)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* Title & modals */
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));overflow:auto;background:linear-gradient(180deg,rgba(14,26,32,.25),rgba(14,26,32,.82) 70%)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:24px 26px;width:min(640px,100%);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-height:calc(100vh - 48px);overflow:auto;user-select:text;-webkit-user-select:text}
+.card h1{font-family:var(--font-display);font-weight:700;font-size:clamp(2em,5vw,3.1em);line-height:1.02;margin:0 0 6px;text-wrap:balance}
+.card h1 em{display:block;font-weight:400;font-size:.55em;color:var(--lichen);margin-top:6px}
+.card h2{font-family:var(--font-display);font-size:1.7em;margin:0 0 4px;text-wrap:balance}
+.card h3{font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px;font-weight:600}
+.card p{font-family:var(--font-display);font-size:1.12em;line-height:1.5;margin:8px 0;max-width:62ch}
+.coords{font-size:.82em;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.btn{padding:10px 18px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:600;letter-spacing:.03em}
+.btn:hover{border-color:var(--lichen)}
+.btn.primary{background:var(--lichen);color:#1a2214;border-color:var(--lichen)}
+.btn.primary:hover{filter:brightness(1.06)}
+.field{display:grid;gap:4px;margin-top:12px}
+.field input[type=text]{font:inherit;font-size:1.1em;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--fg);max-width:260px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.seg button{padding:7px 12px;background:transparent;border:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:rgba(207,214,154,.22);color:var(--lichen)}
+.settings{display:grid;gap:12px}
+.setting{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.setting small{grid-column:1/-1;color:var(--muted);font-size:.88em}
+.choice{display:grid;gap:10px;margin-top:12px}
+.choice button{text-align:left;padding:12px 14px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.choice button:hover{border-color:var(--lichen)}
+.choice b{display:block;font-family:var(--font-display);font-size:1.2em;margin-bottom:3px}
+.choice span{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
+.stat{border-top:1px solid var(--line);padding-top:6px}
+.stat b{display:block;font-family:var(--font-display);font-size:1.6em;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.85em}
+.note{border-left:3px solid var(--rust);padding:6px 12px;margin-top:12px;background:rgba(208,138,92,.08)}
+.note.good{border-color:var(--lichen);background:rgba(207,214,154,.08)}
+.chartwrap{overflow-x:auto;margin-top:8px}
+#chart{display:block;width:100%;max-width:580px;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85em;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:1em}
+.keys kbd{font-family:var(--font-ui);border:1px solid var(--line);border-radius:3px;padding:1px 6px;white-space:nowrap}
+.sources a{color:var(--sea)}
+#bigmap{display:block;width:100%;height:auto;border-radius:4px;cursor:crosshair}
+.maplegend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.88em;margin-top:8px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font-family:var(--font-display);font-size:1.3em;color:var(--muted);background:var(--ink)}
+@media (max-width:760px){
+  .actions{width:calc(100vw - 24px);max-width:none;flex-wrap:nowrap;gap:6px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .actions .act{flex:1 1 0;min-width:0;font-size:.92em;padding:9px 4px}
+  .hud-bl{bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(230px,52vw);padding:8px 10px;gap:5px}
+  .hud-br{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #prompt{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .act{min-width:54px;padding:6px 8px 5px}
+  .hud-tl{min-width:0}
+  #toasts{top:calc(118px + env(safe-area-inset-top,0px));width:calc(100vw - 32px)}
+}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+@media (pointer:coarse){.act kbd{display:none}}
+</style>
+
+<canvas id="view" tabindex="0" aria-label="3D view of St. Matthew Island"></canvas>
+<div id="loading">Charting St. Matthew Island…</div>
+
+<div id="hud" hidden>
+  <div class="hud-tl panel">
+    <div class="who"><span id="hudName">Willow</span><span class="gen" id="hudGen">Gen 1</span></div>
+    <div class="age" id="hudAge">Newborn calf</div>
+    <div class="season"><span id="hudSeason">Spring 1945</span><span id="hudWeather"></span></div>
+    <div class="sbar" aria-hidden="true"><i id="hudSeasonBar"></i></div>
+  </div>
+  <div class="hud-tr">
+    <button class="iconbtn" id="btnPause" aria-label="Pause and open the menu">Menu</button>
+  </div>
+  <div class="hud-bl panel">
+    <div class="herdline"><b id="hudHerd">29</b> reindeer on the island<br><span id="hudNear">0 close by</span></div>
+    <div class="meter" id="mEnergy"><span class="lbl">Your energy</span><b id="vEnergy">100%</b><div class="bar"><i></i></div></div>
+    <div class="meter" id="mCond"><span class="lbl">Herd condition</span><b id="vCond">Good</b><div class="bar"><i></i></div></div>
+    <div class="meter" id="mLichen"><span class="lbl">Island lichen</span><b id="vLichen">100%</b><div class="bar"><i></i></div></div>
+  </div>
+  <div class="hud-br panel"><canvas id="minimap" width="381" height="351" aria-label="Island map. Click to walk there."></canvas></div>
+  <div class="actions" role="toolbar" aria-label="Actions">
+    <button class="act" id="aGraze"><span id="aGrazeLbl">Graze</span><kbd>E</kbd></button>
+    <button class="act" id="aSniff">Sniff<kbd>F</kbd></button>
+    <button class="act" id="aCall">Call herd<kbd>Q</kbd></button>
+    <button class="act" id="aRest">Rest<kbd>R</kbd></button>
+    <button class="act" id="aMap">Map<kbd>M</kbd></button>
+  </div>
+  <div id="prompt" class="panel" hidden></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+</div>
+
+<div id="screen" class="screen" hidden><div class="card" id="card"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ================= constants & helpers ================= */
+const TERRAIN_B64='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';
+const GX=381,GY=351,PX0=40,PY0=70,STEP=2,CX=420,CZ=420,SC=6,VS=0.15,NV=GX*GY,CELL=STEP*SC;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const $=id=>document.getElementById(id);
+function hash2(i,j){let h=(Math.imul(i|0,374761393)+Math.imul(j|0,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296}
+function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),fx=x-i,fz=z-j,u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);return lerp(lerp(hash2(i,j),hash2(i+1,j),u),lerp(hash2(i,j+1),hash2(i+1,j+1),u),v)}
+function fbm(x,z){return vnoise(x,z)*.6+vnoise(x*2.1+17,z*2.1+9)*.3+vnoise(x*4.3+5,z*4.3+31)*.1}
+function sround(x){const f=Math.floor(x);return f+(Math.random()<x-f?1:0)}
+const pxToWorld=(px,py)=>({x:(px-CX)*SC,z:(py-CZ)*SC});
+const vX=k=>(PX0+(k%GX)*STEP-CX)*SC, vZ=k=>(PY0+((k/GX)|0)*STEP-CZ)*SC;
+function nearestV(x,z){const i=clamp(Math.round((x/SC+CX-PX0)/STEP),0,GX-1),j=clamp(Math.round((z/SC+CZ-PY0)/STEP),0,GY-1);return j*GX+i}
+const SEASONS=['Spring','Summer','Autumn','Winter'];
+
+/* ================= settings (per viewer) ================= */
+const DEFAULTS={tone:'gentle',seasonLen:120,runToggle:false,tapMove:true,camSens:1,uiScale:1,reduced:false,contrast:false,sound:true,histWinters:true,histNotes:true,autoCam:true};
+let settings={...DEFAULTS};
+try{const s=JSON.parse(localStorage.getItem('stm-settings')||'null');if(s)settings={...DEFAULTS,...s}}catch(e){}
+try{if(matchMedia('(prefers-reduced-motion: reduce)').matches&&!localStorage.getItem('stm-settings'))settings.reduced=true}catch(e){}
+function saveSettings(){try{localStorage.setItem('stm-settings',JSON.stringify(settings))}catch(e){}applySettings()}
+function applySettings(){document.documentElement.style.setProperty('--ui-scale',settings.uiScale);document.documentElement.classList.toggle('hc',settings.contrast);if(audio.master)audio.master.gain.value=settings.sound?0.9:0}
+
+/* ================= tone text ================= */
+const TONE={
+  gentle:{
+    winterLoss:n=>n===1?'One reindeer did not return in spring.':`${n.toLocaleString()} reindeer did not return in spring.`,
+    calfLoss:n=>n===1?'One calf grew weak over the summer and fell behind.':`${n.toLocaleString()} calves grew weak over the summer and fell behind.`,
+    tired:'You feel tired and hungry. Graze, or stay close to the herd.',
+    end:'The herd has grown too small to carry on. Only the wind moves across the tundra now.',
+    elder:n=>`${n} grew old and stayed behind in a quiet valley.`
+  },
+  realistic:{
+    winterLoss:n=>n===1?'One reindeer starved over the winter.':`${n.toLocaleString()} reindeer starved or died of cold over the winter.`,
+    calfLoss:n=>n===1?'One calf died over the summer.':`${n.toLocaleString()} calves died over the summer.`,
+    tired:'You are starving. Find food soon or you will collapse.',
+    end:'The last of the herd has died. The island’s lichen will take decades to return.',
+    elder:n=>`${n} died of old age in her thirteenth winter.`
+  }
+};
+const T=()=>TONE[settings.tone]||TONE.gentle;
+
+/* ================= world data ================= */
+const HM=new Float32Array(NV),HV=new Float32Array(NV),LAND=new Uint8Array(NV),SLOPE=new Float32Array(NV),VAR=new Float32Array(NV);
+const LMAX=new Float32Array(NV),SMAX=new Float32Array(NV),L=new Float32Array(NV),S=new Float32Array(NV),TRAIL=new Float32Array(NV);
+let landIdx=null,CL=0,DPS=0;
+const PLACES=[
+  {id:'gor',name:'Glory of Russia Cape',type:'cape',px:268,py:262,r:110,note:'the island’s northern tip'},
+  {id:'upright',name:'Cape Upright',type:'cape',px:738,py:710,r:110,note:'the far southeast point'},
+  {id:'n365',name:'North summit · 365 m',type:'peak',px:234,py:300,r:90,note:'a high, windswept lookout'},
+  {id:'s457',name:'High ridge · 457 m',type:'peak',px:462,py:645,r:90,note:'the island’s highest ground'},
+  {id:'hall',name:'Hall Island',type:'far',px:114,py:158,r:0,note:'a separate island across Sarychev Strait'},
+  {id:'strait',name:'Sarychev Strait',type:'far',px:185,py:235,r:0,note:'cold, fast water between the islands'},
+  {id:'lake1',name:'Neck Lake',type:'water',px:332,py:505,r:70,note:'fresh water'},
+  {id:'lake2',name:'Twin Pond Flats',type:'water',px:382,py:548,r:60,note:'fresh water'},
+  {id:'lake3',name:'Ridge Tarn',type:'water',px:515,py:598,r:55,note:'fresh water'},
+  {id:'sh1',name:'Lee of the North Hills',type:'shelter',px:262,py:425,r:75,note:'out of the north wind'},
+  {id:'sh2',name:'Hollow under the Ridge',type:'shelter',px:470,py:603,r:75,note:'out of the north wind'},
+  {id:'sh3',name:'Southeast Gullies',type:'shelter',px:620,py:650,r:70,note:'out of the north wind'},
+  {id:'flats',name:'Sedge Flats',type:'meadow',px:300,py:478,r:80,note:'rich summer grazing'}
+];
+const LAKES=[{px:332,py:505,r:16*SC*1.15},{px:382,py:548,r:14*SC*1.15},{px:515,py:598,r:12*SC*1.15}];
+
+function heightAt(x,z){const fi=(x/SC+CX-PX0)/STEP,fj=(z/SC+CZ-PY0)/STEP;if(fi<0||fj<0||fi>=GX-1||fj>=GY-1)return -30;const i=fi|0,j=fj|0,fx=fi-i,fy=fj-j,a=HV[j*GX+i],d=HV[j*GX+i+1],b=HV[(j+1)*GX+i],c=HV[(j+1)*GX+i+1];return fx+fy<=1?a+(d-a)*fx+(b-a)*fy:c+(b-c)*(1-fx)+(d-c)*(1-fy)}
+function lakeAt(x,z){for(const l of LAKES){if(l.level==null)continue;const dx=x-l.x,dz=z-l.z;if(dx*dx+dz*dz<l.r*l.r)return l}return null}
+function isLandAt(x,z){return heightAt(x,z)>0.2}
+
+async function loadTerrain(){
+  const img=new Image();img.src='data:image/png;base64,'+TERRAIN_B64;await img.decode();
+  const c=document.createElement('canvas');c.width=GX;c.height=GY;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+  const d=g.getImageData(0,0,GX,GY).data;
+  for(let k=0;k<NV;k++){HM[k]=((d[k*4]<<8)|d[k*4+1])/100-60}
+  for(let k=0;k<NV;k++){const x=vX(k),z=vZ(k);let h=HM[k]*VS;if(HM[k]>0){const w=smooth(0,25,HM[k]);h+=(fbm(x/45,z/45)-.5)*2.4*w+(vnoise(x/9,z/9)-.5)*.5*w}HV[k]=h;LAND[k]=h>0.25?1:0;VAR[k]=vnoise(x/14,z/14)}
+  for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){const k=j*GX+i,l=HV[j*GX+Math.max(0,i-1)],r=HV[j*GX+Math.min(GX-1,i+1)],u=HV[Math.max(0,j-1)*GX+i],dn=HV[Math.min(GY-1,j+1)*GX+i];SLOPE[k]=Math.hypot((r-l)/(2*CELL),(dn-u)/(2*CELL))}
+  const li=[];
+  for(let k=0;k<NV;k++){if(!LAND[k])continue;li.push(k);const x=vX(k),z=vZ(k),e=HM[k],n1=fbm(x/160,z/160),n2=fbm(x/90+40,z/90);
+    let lm=(.25+.75*smooth(12,170,e)-.6*Math.max(0,SLOPE[k]-.45))*(.55+.6*n1);if(HV[k]<2)lm*=.4;LMAX[k]=clamp(lm,.03,1);
+    SMAX[k]=clamp((1.15-e/110)*(.5+.7*n2)*(SLOPE[k]<.5?1:.35),.06,1);L[k]=1;S[k]=.2}
+  landIdx=Int32Array.from(li);
+  for(const k of landIdx)CL+=LMAX[k];
+  DPS=CL*1.8e-5;
+  for(const l of LAKES){const p=pxToWorld(l.px,l.py);l.x=p.x;l.z=p.z;let rim=1e9;for(let a=0;a<32;a++){const an=a/32*Math.PI*2;rim=Math.min(rim,heightAt(l.x+Math.cos(an)*l.r,l.z+Math.sin(an)*l.r))}const ch=heightAt(l.x,l.z);const lev=Math.min(rim-.35,ch+(rim-ch)*.6);l.level=lev>ch+.3?lev:null;
+    if(l.level!=null)for(const k of landIdx){const dx=vX(k)-l.x,dz=vZ(k)-l.z;if(dx*dx+dz*dz<(l.r*1.6)**2)SMAX[k]=Math.min(1,SMAX[k]+.3)}}
+  for(const p of PLACES){const w=pxToWorld(p.px,p.py);p.x=w.x;p.z=w.z;if(p.type!=='far'&&!isLandAt(p.x,p.z)){let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-p.x,dz=vZ(k)-p.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.8){bd=dd;best=k}}p.x=vX(best);p.z=vZ(best)}}
+}
+
+/* ================= three.js scene ================= */
+const canvas=$('view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(58,1,0.3,12000);
+scene.fog=new THREE.Fog(0xaab8c0,120,1800);
+const hemi=new THREE.HemisphereLight(0xc8d6e0,0x4a4436,1.05);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0dc,.95);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:400});scene.add(sun,sun.target);
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{top:{value:new THREE.Color(0x6f8fa6)},hor:{value:new THREE.Color(0xc9d3d6)}},
+  vertexShader:'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 hor;varying vec3 vp;void main(){float h=clamp(vp.y*2.2,0.,1.);gl_FragColor=vec4(mix(hor,top,pow(h,.7)),1.);}'});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(9000,24,12),skyMat);sky.renderOrder=-1;scene.add(sky);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x2e4a58,specular:0x556677,shininess:40}));
+sea.position.y=0;sea.receiveShadow=false;scene.add(sea);
+
+let terrainGeo,terrainMesh,colorAttr;
+function buildTerrain(){
+  const pos=new Float32Array(NV*3),col=new Float32Array(NV*3);
+  for(let k=0;k<NV;k++){pos[k*3]=vX(k);pos[k*3+1]=HV[k];pos[k*3+2]=vZ(k)}
+  const idx=new Uint32Array((GX-1)*(GY-1)*6);let n=0;
+  for(let j=0;j<GY-1;j++)for(let i=0;i<GX-1;i++){const a=j*GX+i,b=(j+1)*GX+i,c=b+1,d=a+1;idx[n++]=a;idx[n++]=b;idx[n++]=d;idx[n++]=b;idx[n++]=c;idx[n++]=d}
+  terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  colorAttr=new THREE.BufferAttribute(col,3);terrainGeo.setAttribute('color',colorAttr);terrainGeo.setIndex(new THREE.BufferAttribute(idx,1));terrainGeo.computeVertexNormals();
+  terrainMesh=new THREE.Mesh(terrainGeo,new THREE.MeshLambertMaterial({vertexColors:true}));terrainMesh.receiveShadow=true;scene.add(terrainMesh);
+  for(let k=0;k<NV;k++)if(!LAND[k]){const dp=clamp(-HV[k]/4,0,1);col[k*3]=lerp(.55,.18,dp);col[k*3+1]=lerp(.53,.26,dp);col[k*3+2]=lerp(.46,.3,dp)}
+  for(const l of LAKES){if(l.level==null)continue;l.mesh=new THREE.Mesh(new THREE.CircleGeometry(l.r,40).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x3c6070,specular:0x8899aa,shininess:60}));l.mesh.position.set(l.x,l.level,l.z);scene.add(l.mesh)}
+}
+
+/* ---------- seasonal look ---------- */
+const C=(h)=>new THREE.Color(h);
+const LOOK={ // keyed by season centre: spring, summer, autumn, winter
+  top:[C(0x7d9fb8),C(0x6f9cc0),C(0x6c7f93),C(0x5d6e80)],
+  hor:[C(0xd3dcd9),C(0xd9dfd2),C(0xd3c3a8),C(0xc6ced6)],
+  sunC:[C(0xfff2df),C(0xfff4d6),C(0xffd7a8),C(0xd8e2f0)],
+  sunI:[.85,.95,.75,.6],elev:[.55,.75,.35,.14],
+  hemiS:[C(0xcfdce6),C(0xd8e4e8),C(0xd8cdb8),C(0xc0ccd8)],hemiG:[C(0x6a6650),C(0x5f6644),C(0x6a583c),C(0x9aa2ac)],
+  seaC:[C(0x335463),C(0x2f5666),C(0x2d4652),C(0x2a3c48)],
+  sedge:[[.5,.6,.33],[.42,.56,.28],[.64,.47,.26],[.42,.37,.29]]
+};
+function sBlend(t){const u=((t-.5)%4+4)%4,i=Math.floor(u),f=smooth(0,1,u-i);return [i,(i+1)%4,f]}
+function blendC(arr,t,out){const [a,b,f]=sBlend(t);return out.copy(arr[a]).lerp(arr[b],f)}
+function blendN(arr,t){const [a,b,f]=sBlend(t);return lerp(arr[a],arr[b],f)}
+function snowSeason(t){if(t<1)return .55*(1-smooth(0,.55,t));if(t<2)return 0;if(t<3)return .8*smooth(2.55,3,t);return .88+(state&&state.winterType!=='normal'?.12:0)}
+function iceAmount(t){if(t<1)return 1-smooth(0,.5,t);if(t<2.7)return 0;if(t<3)return smooth(2.7,3,t);return 1}
+function sedgeTarget(t){if(t<1)return lerp(.15,.75,t);if(t<2)return lerp(.75,1,t-1);if(t<3)return lerp(1,.35,t-2);return .15}
+
+const _c1=new THREE.Color(),_c2=new THREE.Color();
+function recolor(){
+  const t=state?state.t:1.2,col=colorAttr.array,snowS=snowSeason(t);
+  const [a,b,f]=sBlend(t);const sg=[0,1,2].map(i=>lerp(LOOK.sedge[a][i],LOOK.sedge[b][i],f));
+  for(let n=0;n<landIdx.length;n++){const k=landIdx[n],v=(VAR[k]-.5)*.12;
+    let r=.47,g=.42,bl=.31; // dry tundra
+    const sd=SMAX[k]*S[k];r=lerp(r,sg[0],sd);g=lerp(g,sg[1],sd);bl=lerp(bl,sg[2],sd);
+    const li=LMAX[k]*L[k]*.8;r=lerp(r,.83,li);g=lerp(g,.82,li);bl=lerp(bl,.63,li);
+    const sc=LMAX[k]*(1-L[k])*.75;r=lerp(r,.36,sc);g=lerp(g,.3,sc);bl=lerp(bl,.23,sc);
+    const rock=smooth(.7,1.5,SLOPE[k]);r=lerp(r,.47,rock);g=lerp(g,.45,rock);bl=lerp(bl,.42,rock);
+    const beach=1-smooth(.4,1.6,HV[k]);r=lerp(r,.55,beach);g=lerp(g,.53,beach);bl=lerp(bl,.47,beach);
+    let sn=snowS>.02?clamp(snowS+(HM[k]-120)/450,0,1):(t>=1&&t<2?0:clamp((HM[k]-380)/120,0,.6));sn*=1-.5*rock;
+    r=lerp(r,.93,sn);g=lerp(g,.95,sn);bl=lerp(bl,.97,sn);
+    col[k*3]=r*(1+v);col[k*3+1]=g*(1+v);col[k*3+2]=bl*(1+v)}
+  colorAttr.needsUpdate=true;mapDirty=true;
+}
+
+/* ================= deer rig (instanced) ================= */
+const MAXD=72;
+function mergeGeos(list){let tot=0;const parts=list.map(g=>{const n=g.index?g.toNonIndexed():g;tot+=n.attributes.position.count;return n});const pos=new Float32Array(tot*3),nor=new Float32Array(tot*3);let o=0;for(const p of parts){pos.set(p.attributes.position.array,o*3);nor.set(p.attributes.normal.array,o*3);o+=p.attributes.position.count}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));return g}
+function cylBetween(a,b,r1,r2){const d=new THREE.Vector3().subVectors(b,a),len=d.length();const g=new THREE.CylinderGeometry(r2,r1,len,5,1);g.translate(0,len/2,0);const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.applyMatrix4(new THREE.Matrix4().compose(a,q,new THREE.Vector3(1,1,1)));return g}
+function antlerGeo(){const V=(x,y,z)=>new THREE.Vector3(x,y,z),gs=[];for(const s of[-1,1]){const p0=V(.07*s,0,0),p1=V(.22*s,.32,-.12),p2=V(.3*s,.66,-.02),p3=V(.24*s,.95,.18);gs.push(cylBetween(p0,p1,.035,.03),cylBetween(p1,p2,.03,.025),cylBetween(p2,p3,.025,.015),cylBetween(p2,V(.2*s,.82,.3),.02,.01),cylBetween(p1,V(.16*s,.5,.22),.02,.01),cylBetween(V(.1*s,.1,0),V(.06*s,.18,.3),.022,.012))}return mergeGeos(gs)}
+const coatMat=new THREE.MeshLambertMaterial({color:0xffffff});
+const PART={};
+function mkInst(name,geo,mat,mult,shadow){const m=new THREE.InstancedMesh(geo,mat,MAXD*mult);m.frustumCulled=false;m.castShadow=!!shadow;const w=new THREE.Color(1,1,1);for(let i=0;i<MAXD*mult;i++)m.setColorAt(i,w);m.count=0;scene.add(m);PART[name]=m;return m}
+function buildDeerParts(){
+  mkInst('body',new THREE.SphereGeometry(1,14,10),coatMat,1,true);
+  mkInst('mane',new THREE.SphereGeometry(1,10,8),coatMat,1,false);
+  mkInst('tail',new THREE.SphereGeometry(1,6,5),coatMat,1,false);
+  mkInst('neck',new THREE.CylinderGeometry(.1,.14,1,7,1).translate(0,.5,0),coatMat,1,true);
+  mkInst('head',new THREE.SphereGeometry(1,10,8),coatMat,1,true);
+  mkInst('muzzle',new THREE.SphereGeometry(1,7,5),new THREE.MeshLambertMaterial({color:0x2a2420}),1,false);
+  mkInst('ear',new THREE.ConeGeometry(.05,.17,5).translate(0,.085,0),coatMat,2,false);
+  mkInst('leg',new THREE.CylinderGeometry(.058,.045,.85,6,1).translate(0,-.425,0),coatMat,4,true);
+  mkInst('hoof',new THREE.CylinderGeometry(.06,.07,.07,6,1),new THREE.MeshLambertMaterial({color:0x2b2622}),4,false);
+  mkInst('antler',antlerGeo(),new THREE.MeshLambertMaterial({color:0x6a5642}),1,true);
+}
+const _b=new THREE.Matrix4(),_m=new THREE.Matrix4(),_h=new THREE.Matrix4(),_t=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_s=new THREE.Vector3(),_v2=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+const cnt={};
+function local(px,py,pz,sx,sy,sz,rx=0,ry=0,rz=0){_e.set(rx,ry,rz,'YXZ');_q.setFromEuler(_e);return _t.compose(_v.set(px,py,pz),_q,_s.set(sx,sy,sz))}
+function put(name,mat,color){const m=PART[name];const i=cnt[name]++;m.setMatrixAt(i,mat);if(color)m.setColorAt(i,color)}
+const PALE=new THREE.Color(0xd9d2c3),_coat=new THREE.Color();
+function drawDeer(d){
+  const s=d.s,lf=d.legF,lift=.85*(lf-1),amp=clamp(d.speed/(3.2*s),0,1),ph=d.phase,bob=Math.sin(ph*2)*.035*amp;
+  _e.set(d.pitch||0,d.yaw,0,'YXZ');_q.setFromEuler(_e);_b.compose(_v.set(d.x,d.y,d.z),_q,_s.set(s,s,s));
+  _coat.copy(d.coat);
+  put('body',_m.multiplyMatrices(_b,local(0,1+lift+bob,0,.31,.33,.72)),_coat);
+  put('mane',_m.multiplyMatrices(_b,local(0,.98+lift+bob,.5,.24,.29,.3)),d.adult?PALE:_coat);
+  put('tail',_m.multiplyMatrices(_b,local(0,1.13+lift+bob,-.7,.07,.06,.09)),PALE);
+  const sw=Math.sin(ph)*.55*amp,hips=[[.17,.47,sw],[-.17,.47,-sw],[.17,-.5,-sw],[-.17,-.5,sw]];
+  for(const[hx,hz,a]of hips){_m.multiplyMatrices(_b,local(hx,.88+lift+bob,hz,1,lf,1,a));put('leg',_m,_coat);_h.multiplyMatrices(_m,local(0,-.83,0,1,1/lf,1));put('hoof',_h)}
+  const g=d.g;const hp=_v2.set(0,lerp(1.6+lift,.42,g)+bob,lerp(.82,1.02,g));
+  const nb=new THREE.Vector3(0,1.14+lift+bob,.48),dir=new THREE.Vector3().subVectors(hp,nb),len=dir.length();dir.normalize();
+  _q.setFromUnitVectors(_up,dir);_t.compose(nb,_q,_s.set(1,len,1));put('neck',_m.multiplyMatrices(_b,_t),_coat);
+  _e.set(lerp(.42,1.25,g),d.look||0,0,'YXZ');_q.setFromEuler(_e);_t.compose(hp,_q,_s.set(1,1,1));_h.multiplyMatrices(_b,_t);
+  put('head',_m.multiplyMatrices(_h,local(0,0,.14,.13,.15,.28)),_coat);
+  put('muzzle',_m.multiplyMatrices(_h,local(0,-.03,.4,.085,.085,.1)));
+  put('ear',_m.multiplyMatrices(_h,local(.1,.1,.02,1,1,1,0,0,-.95)),_coat);
+  put('ear',_m.multiplyMatrices(_h,local(-.1,.1,.02,1,1,1,0,0,.95)),_coat);
+  if(d.antler>.02)put('antler',_m.multiplyMatrices(_h,local(0,.1,.02,d.antler,d.antler,d.antler,-.55)));
+}
+function beginDeer(){for(const k in PART)cnt[k]=0}
+function endDeer(){for(const k in PART){const m=PART[k];m.count=cnt[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+
+/* distant bands, sea ice, ground detail */
+let bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts;
+function buildExtras(){
+  const bg=mergeGeos([new THREE.SphereGeometry(1,8,6).scale(.31,.33,.72).translate(0,1,0),new THREE.SphereGeometry(1,6,5).scale(.13,.15,.28).translate(0,.5,1.02),new THREE.CylinderGeometry(.12,.12,.6,5).rotateX(.9).translate(0,.8,.75),...[[.17,.47],[-.17,.47],[.17,-.5],[-.17,-.5]].map(([x,z])=>new THREE.CylinderGeometry(.055,.045,.85,5).translate(x,.45,z))]);
+  bands=new THREE.InstancedMesh(bg,new THREE.MeshLambertMaterial({color:0x6c6155}),320);bands.count=0;bands.frustumCulled=false;scene.add(bands);
+  ice=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,.5,6),new THREE.MeshLambertMaterial({color:0xe6eef3}),420);ice.frustumCulled=false;scene.add(ice);
+  ice.userData.p=[];for(let n=0,tries=0;n<420&&tries<40000;tries++){const k=(Math.random()*NV)|0;if(HV[k]<-1.2&&HV[k]>-10){ice.userData.p.push([vX(k)+(Math.random()-.5)*12,vZ(k)+(Math.random()-.5)*12,8+Math.random()*26,Math.random()*6]);n++}}
+  ice.count=ice.userData.p.length;
+  tufts=new THREE.InstancedMesh(new THREE.ConeGeometry(.13,.38,4).translate(0,.17,0),new THREE.MeshLambertMaterial({color:0x7a8f4a}),1600);
+  lichens=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.24,0).scale(1,.38,1),new THREE.MeshLambertMaterial({color:0xd6d6a6}),1000);
+  rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),new THREE.MeshLambertMaterial({color:0x76726b}),200);
+  for(const m of[tufts,lichens,rocks]){m.count=0;m.frustumCulled=false;m.receiveShadow=true;scene.add(m)}
+  rocks.castShadow=true;
+  marker=new THREE.Mesh(new THREE.RingGeometry(.7,1,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xcfd69a,transparent:true,opacity:.8,depthWrite:false}));marker.visible=false;scene.add(marker);
+  motherRing=new THREE.Mesh(new THREE.RingGeometry(1.1,1.35,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf2e6c8,transparent:true,opacity:.45,depthWrite:false}));motherRing.visible=false;scene.add(motherRing);
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(600*3),3));sg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(600*3),3));
+  sniffPts=new THREE.Points(sg,new THREE.PointsMaterial({size:.5,map:dotTex,vertexColors:true,transparent:true,opacity:0,depthWrite:false}));sniffPts.frustumCulled=false;scene.add(sniffPts);
+}
+let snow;
+const dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.8)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})();
+function buildSnow(){const n=3000,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*90;p[i*3+1]=Math.random()*40;p[i*3+2]=(Math.random()-.5)*90}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));snow=new THREE.Points(g,new THREE.PointsMaterial({color:0xf4f8ff,size:.13,map:dotTex,alphaTest:.02,transparent:true,opacity:.9,depthWrite:false,fog:false}));snow.frustumCulled=false;scene.add(snow)}
+
+let detailAt={x:1e9,z:1e9},detailTimer=0;
+function rebuildDetail(cx,cz){
+  const R=46,cellS=2.3,sn=snowSeason(state.t),vis=1-sn*.85;let nt=0,nl=0,nr=0;
+  const i0=Math.floor((cx-R)/cellS),i1=Math.ceil((cx+R)/cellS),j0=Math.floor((cz-R)/cellS),j1=Math.ceil((cz+R)/cellS);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+    const h1=hash2(i*7+3,j*13+1),h2=hash2(i*5+11,j*3+7),h3=hash2(i+91,j*17+5);
+    const px=(i+h1)*cellS,pz=(j+h2)*cellS,dx=px-cx,dz=pz-cz;if(dx*dx+dz*dz>R*R)continue;
+    const y=heightAt(px,pz);if(y<.45||lakeAt(px,pz)&&y<lakeAt(px,pz).level+.1)continue;
+    const k=nearestV(px,pz);if(!LAND[k])continue;const sl=SLOPE[k];
+    if(h3<.015+smooth(.6,1.4,sl)*.28){if(nr<200){const s=.3+h1*1.1;local(px,y+.1*s,pz,s,s*.7,s*1.1,h2,h3*6,h1);rocks.setMatrixAt(nr++,_t)}continue}
+    if(vis<.08)continue;
+    if(h3<.03+LMAX[k]*L[k]*.6*(sl<1?1:.2)){if(nl<1000){const s=(.6+h2*.9)*vis;local(px,y,pz,s,s,s,0,h1*6,0);lichens.setMatrixAt(nl++,_t)}}
+    else if(h3<.25+SMAX[k]*S[k]*.65){if(nt<1600){const s=(.6+h1*.9)*vis;local(px,y,pz,s,s*(.7+h2*.8),s,(h2-.5)*.4,h1*6,0);tufts.setMatrixAt(nt++,_t)}}
+  }
+  tufts.count=nt;lichens.count=nl;rocks.count=nr;for(const m of[tufts,lichens,rocks])m.instanceMatrix.needsUpdate=true;detailAt={x:cx,z:cz};
+}
+function placeBands(){
+  const N=popTotal(),n=clamp(Math.round((N-45)/20),0,320);let c=0;
+  for(let g=0;c<n&&g<400;g++){let k=landIdx[(Math.random()*landIdx.length)|0];if(SLOPE[k]>.7)continue;const cx=vX(k),cz=vZ(k);if(Math.hypot(cx-player.x,cz-player.z)<140)continue;
+    const sz=3+((Math.random()*7)|0);for(let m=0;m<sz&&c<n;m++){const x=cx+(Math.random()-.5)*26,z=cz+(Math.random()-.5)*26,y=heightAt(x,z);if(y<.4)continue;local(x,y,z,.95,.95,.95,0,Math.random()*6.28,0);bands.setMatrixAt(c++,_t)}}
+  bands.count=c;bands.instanceMatrix.needsUpdate=true;
+}
+
+/* ================= audio ================= */
+const audio={};
+function initAudio(){if(audio.ctx)return;try{const ctx=new (window.AudioContext||window.webkitAudioContext)();audio.ctx=ctx;audio.master=ctx.createGain();audio.master.gain.value=settings.sound?.9:0;audio.master.connect(ctx.destination);
+  const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5}audio.noise=buf;
+  const mk=(type,freq,q)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=ctx.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(audio.master);s.start();return{f,g}};
+  audio.wind=mk('bandpass',500,.5);audio.surf=mk('lowpass',260,.7);
+ }catch(e){audio.ctx=null}}
+function grunt(pitch=1,vol=.25,delay=0){const ctx=audio.ctx;if(!ctx||!settings.sound)return;const t=ctx.currentTime+delay;const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(95*pitch,t);o.frequency.exponentialRampToValueAtTime(70*pitch,t+.28);const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=520*pitch;const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(f);f.connect(g);g.connect(audio.master);o.start(t);o.stop(t+.35)}
+function chime(){const ctx=audio.ctx;if(!ctx||!settings.sound)return;[523,784].forEach((fq,i)=>{const t=ctx.currentTime+i*.12,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=fq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+1.1);o.connect(g);g.connect(audio.master);o.start(t);o.stop(t+1.2)})}
+function step(vol,snowy){const ctx=audio.ctx;if(!ctx||!settings.sound)return;const s=ctx.createBufferSource();s.buffer=audio.noise;const f=ctx.createBiquadFilter();f.type=snowy?'highpass':'lowpass';f.frequency.value=snowy?1800:500;const g=ctx.createGain(),t=ctx.currentTime;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);s.connect(f);f.connect(g);g.connect(audio.master);s.start(t,Math.random()*1.5,.1)}
+
+/* ================= game state ================= */
+const AUTUMN=[
+  {title:'Stay on the lush lowland pastures',desc:'Easy feeding through the rut. More calves next spring, and the lowlands carry the full weight of the herd.',calf:1,spill:-.25,cond:.04},
+  {title:'Follow the familiar paths',desc:'The herd moves at an easy pace along routes it knows. A middle course.',calf:.85,spill:.08,cond:.02},
+  {title:'Keep moving along the windy ridges',desc:'Harder going. Grazing is spread thin across the whole island, and fewer calves are born next spring.',calf:.68,spill:.3,cond:-.02}
+];
+const WINTERS={normal:{label:'Ordinary winter',access:.2,fore:'The first snow settles. An ordinary winter, by the feel of the air.'},deep:{label:'Deep snow',access:.07,fore:'Snow comes early and keeps coming. Digging down to the lichen will be hard work.'},icing:{label:'Ice crust',access:.05,fore:'Rain fell on the snow and froze into a hard crust. The lichen is locked under ice.'}};
+const SF=[.5,.8,.45,.03],LF=[.12,.05,.16,0],BASE=[.04,.14,0,-.14];
+const HIST={1944:29,1957:1350,1963:6000,1966:42};
+const NAMES=['Willow','Sedge','Tern','Crowberry','Fern','Lark','Kittiwake','Saxifrage','Aster','Heather','Wren','Bramble','Cotton','Juniper'];
+let state=null,player=null,npcs=[],paused=true,mapDirty=true;
+function popTotal(){const p=state.pop;return p.Af+p.Am+p.Yf+p.Ym+p.Cf+p.Cm}
+function lichenPct(){let s=0;for(const k of landIdx)s+=LMAX[k]*L[k];return s/CL*100}
+function ageYears(){return state.year-state.birthYear+state.t/4}
+
+function newGame(name){
+  for(const k of landIdx){L[k]=1;S[k]=.2;TRAIL[k]=0}
+  state={year:1945,t:0,winterType:'normal',autumnChoice:0,pop:{Af:24,Am:5,Yf:0,Ym:0,Cf:0,Cm:0},cond:.85,gen:1,name:name||'Willow',birthYear:1945,
+    history:[],routes:[],route:[],discovered:{},lastN:0,lastLichen:100,births:0,storm:{level:0,next:0,dur:0,on:false,exposed:0,total:0,warned:false},nameIdx:1,myCalf:false,balanceYears:0,ended:false,lastNut:1};
+  const st=pxToWorld(342,522);let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-st.x,dz=vZ(k)-st.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.35&&!lakeAt(vX(k),vZ(k))){bd=dd;best=k}}
+  player=mkDeer(vX(best),vZ(best),'calf');player.yaw=2.2;player.energy=.9;player.target=null;
+  springBirths(true);
+  npcs=[];syncHerd(true);placeBands();
+  state.lastN=popTotal();
+  recolor();rebuildDetail(player.x,player.z);
+}
+function mkDeer(x,z,type){return{x,z,y:heightAt(x,z),yaw:Math.random()*6.28,pitch:0,speed:0,phase:Math.random()*6,g:0,s:1,legF:1,antler:0,coat:new THREE.Color(),type,adult:false,look:0,offA:Math.random()*6.28,offR:8+Math.random()*14,retarget:Math.random()*10,grazeT:0,role:null}}
+function styleDeer(d,age){
+  const gr=clamp(age/2.5,0,1);const bull=d.type==='bull';d.s=(.55+.45*gr)*(bull?1.12:1);d.legF=1+.2*(1-gr);d.adult=age>=1.5;
+  const t=state.t;const seasonal=t<.25?.15:Math.min(1,.15+(t-.25)/1.4);
+  let a=age<.35?0:Math.min(1,.28+.3*age)*seasonal;if(bull){a*=1.45;if(t>2.85)a=0}
+  d.antler=a;
+  const base=age<1?[.55,.36,.24]:bull?[.36,.31,.26]:[.45,.4,.34];const v=(hash2(d.seed||1,7)-.5)*.08;
+  d.coat.setRGB(base[0]+v,base[1]+v,base[2]+v*.8);
+}
+function syncHerd(fresh){
+  const p=state.pop,N=popTotal(),vis=Math.min(N-1,46);
+  const pa=ageYears();
+  const want=[];const share=(n)=>Math.round(vis*n/Math.max(1,N));
+  const wantMother=pa<2,wantCalf=state.myCalf;
+  let cows=share(p.Af),bulls=share(p.Am),yr=share(p.Yf+p.Ym),calves=Math.max(0,share(p.Cf+p.Cm)-(pa<1?1:0));
+  const roles=[];if(wantMother){roles.push({type:'cow',role:'mother',age:6});cows=Math.max(0,cows-1)}if(wantCalf){roles.push({type:'calf',role:'mycalf',age:0});calves=Math.max(0,calves-1)}
+  for(const r of roles)want.push(r);
+  for(let i=0;i<cows;i++)want.push({type:'cow',age:3+(i%5)});for(let i=0;i<bulls;i++)want.push({type:'bull',age:3+(i%4)});for(let i=0;i<yr;i++)want.push({type:'yearling',age:1.2});for(let i=0;i<calves;i++)want.push({type:'calf',age:0});
+  while(want.length>vis&&want.length>roles.length)want.pop();
+  const old=npcs;npcs=[];
+  const keepRole=r=>old.find(o=>o.role===r.role&&r.role);
+  for(let i=0;i<want.length;i++){const w=want[i];let d=w.role?keepRole(w):null;if(!d){d=old.find(o=>!o.used&&!o.role&&o.type===w.type)||old.find(o=>!o.used&&!o.role)}
+    if(d){d.used=true}else{const a=Math.random()*6.28,r=6+Math.random()*16;d=mkDeer(player.x+Math.cos(a)*r,player.z+Math.sin(a)*r,w.type);if(!isLandAt(d.x,d.z)){d.x=player.x+(Math.random()-.5)*4;d.z=player.z+(Math.random()-.5)*4}d.y=heightAt(d.x,d.z);d.seed=(Math.random()*1e6)|0}
+    d.type=w.type;d.role=w.role||null;d.age=w.role==='mother'&&d.age!=null&&d.type==='cow'?d.age:w.age;d.age=w.age+(state.t/4);
+    if(d.role==='mother'){d.offR=3.5}else if(d.role==='mycalf'){d.offR=2.2}else d.offR=6+Math.random()*(8+Math.sqrt(want.length)*2.4);
+    styleDeer(d,d.age);npcs.push(d)}
+  for(const o of npcs)delete o.used;
+}
+
+/* ================= season simulation ================= */
+const TMP=new Float32Array(NV);
+function blurTrail(r){const a=TRAIL,b=TMP;for(let pass=0;pass<2;pass++){for(let j=0;j<GY;j++){let s=0;const row=j*GX;for(let i=-r;i<=r;i++)s+=a[row+clamp(i,0,GX-1)];for(let i=0;i<GX;i++){b[row+i]=s;s+=a[row+clamp(i+r+1,0,GX-1)]-a[row+clamp(i-r,0,GX-1)]}}for(let i=0;i<GX;i++){let s=0;for(let j=-r;j<=r;j++)s+=b[clamp(j,0,GY-1)*GX+i];for(let j=0;j<GY;j++){a[j*GX+i]=s;s+=b[clamp(j+r+1,0,GY-1)*GX+i]-b[clamp(j-r,0,GY-1)*GX+i]}}}return a}
+function grazeSeason(se){
+  const N=popTotal();if(N<=0)return 1;
+  let tsum=0;for(const k of landIdx)tsum+=TRAIL[k];if(tsum<=0)TRAIL[nearestV(player.x,player.z)]=1;
+  const W=blurTrail(Math.round(6+Math.sqrt(N)*.15));let wsum=0;for(const k of landIdx)wsum+=W[k];
+  let spill=N/(N+400);if(se===2)spill=clamp(spill+AUTUMN[state.autumnChoice].spill,0,1);
+  const U=1/landIdx.length,demand=N*DPS,sf=SF[se],lf=se===3?WINTERS[state.winterType].access:LF[se];
+  let t1=0,unmet=0;
+  for(const k of landIdx){const D=demand*((1-spill)*W[k]/wsum+spill*U);const fs=sf*S[k]*SMAX[k],fl=lf*L[k]*LMAX[k],F=fs+fl;if(F<=1e-9){unmet+=D;continue}const I=Math.min(D,F),r=I/F;S[k]-=r*sf*S[k];L[k]=Math.max(0,L[k]-r*lf*L[k]*1.15);t1+=I;unmet+=D-I}
+  let R=0;for(const k of landIdx)R+=sf*S[k]*SMAX[k]+lf*L[k]*LMAX[k];
+  const I2=Math.min(unmet,R*.6),r2=R>0?I2/R:0;if(r2>0)for(const k of landIdx){S[k]-=r2*sf*S[k];L[k]=Math.max(0,L[k]-r2*lf*L[k]*1.15)}
+  TRAIL.fill(0);
+  return clamp((t1+.7*I2)/demand,0,1);
+}
+function springBirths(first){
+  const p=state.pop;const rate=clamp(-.1+1.1*state.cond,0,.9)*AUTUMN[state.autumnChoice].calf*(first?.6:1);
+  let b=sround(p.Af*rate);if(first)b=Math.max(b,1);const f=sround(b/2);p.Cf+=f;p.Cm+=b-f;state.births=b;
+  if(first&&p.Cf<1){p.Cf=1}
+}
+function endOfSeason(se,fast){
+  const nut=grazeSeason(se);state.lastNut=nut;
+  state.cond=clamp(state.cond+BASE[se]+.5*(nut-.85)+(se===2?AUTUMN[state.autumnChoice].cond:0),.05,1);
+  const p=state.pop;
+  if(se===1){for(const k of landIdx)L[k]=Math.min(1,L[k]+.25*L[k]*(1-L[k])+.006);
+    const cm=.04+.3*Math.max(0,.8-nut),keep=ageYears()<1?1:0;const lf=clamp(sround(p.Cf*cm),0,Math.max(0,p.Cf-keep)),lm=clamp(sround(p.Cm*cm),0,p.Cm);p.Cf-=lf;p.Cm-=lm;state.summerLoss=lf+lm}
+  if(se===3){const sh=1-nut,m=.03+clamp(1.1*(sh-.15)-.4*state.cond,0,.97),mc=Math.min(.98,m*1.3+.05),ma=Math.min(.99,m+.02);
+    const before=popTotal();p.Af-=sround(p.Af*ma);p.Am-=sround(p.Am*ma);p.Yf-=sround(p.Yf*m);p.Ym-=sround(p.Ym*m);
+    const keepMe=ageYears()<1.1?1:0;p.Cf=Math.max(keepMe,p.Cf-sround(p.Cf*mc));p.Cm-=sround(p.Cm*mc);
+    for(const k in p)p[k]=Math.max(0,p[k]);state.winterLoss=before-popTotal();state.winterNut=nut;state.winterMort=m}
+  mapDirty=true;
+}
+function startSeason(se){
+  state.t=se;
+  if(se===0){state.year++;const p=state.pop;p.Af+=p.Yf;p.Am+=p.Ym;p.Yf=p.Cf;p.Ym=p.Cm;p.Cf=0;p.Cm=0;
+    if(ageYears()<1.05){/* player was a calf, now yearling: stays counted in Yf */}
+    springBirths(false);
+    const pa=ageYears();state.myCalf=false;
+    if(pa>=2.9&&state.cond>.3&&state.births>0){state.myCalf=true;state.myCalfName=state.myCalfName||NAMES[state.nameIdx%NAMES.length]}
+    toast(`Spring ${state.year}`,'big');
+    if(state.births>0)toast(`${state.births.toLocaleString()} calves were born on the island.`);
+    if(state.myCalf)toast(`Your calf ${state.myCalfName} is born. She stays close to you.`);
+  }
+  if(se===1)toast(`Summer ${state.year}`,'big');
+  if(se===2){toast(`Autumn ${state.year}`,'big');openAutumn()}
+  if(se===3){let w='normal';const r=Math.random();if(settings.histWinters&&state.year===1963)w='deep';else w=r<.65?'normal':r<.87?'deep':'icing';state.winterType=w;toast(`Winter ${state.year}–${String(state.year+1).slice(2)}`,'big');toast(WINTERS[w].fore);
+    state.storm.next=.12+Math.random()*.2;state.storm.on=false}
+  if(se===1||se===3)placeBands();
+  syncHerd();recolor();rebuildDetail(player.x,player.z);saveGame();
+}
+function advanceSeason(fast){
+  const se=Math.floor(state.t)%4;
+  endOfSeason(se,fast);
+  if(se===3){openReport();return}
+  startSeason(se+1);
+}
+
+/* ================= input ================= */
+const keys={};let runToggled=false,grazeHeld=false,grazeToggle=false;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  if(!$('screen').hidden){if(k==='escape'&&screenCloseable)closeScreen();return}
+  keys[k]=true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+  if(k==='shift'&&settings.runToggle&&!e.repeat)runToggled=!runToggled;
+  if(k==='e')grazeHeld=true;if(k==='f')sniff();if(k==='q')callHerd();if(k==='r')openRest();if(k==='m')openMap();
+  if(k==='escape'||k==='p')openPause();if(k==='h')openHelp(true);
+  if(k==='w'||k==='a'||k==='s'||k==='d'||k.startsWith('arrow'))player&&(player.target=null);
+});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='e')grazeHeld=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;grazeHeld=false});
+let cam={yaw:2.2+Math.PI,pitch:.32,dist:8,lastDrag:-10};
+const ptrs=new Map();let drag=null,pinch=null;
+canvas.addEventListener('pointerdown',e=>{canvas.focus();initAudio();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);
+  if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,moved:false,btn:e.button};else if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),dist:cam.dist};drag=null}});
+canvas.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];cam.dist=clamp(pinch.dist*pinch.d/Math.max(20,Math.hypot(a.x-b.x,a.y-b.y)),3,40);return}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)>7)drag.moved=true;if(drag.moved){cam.yaw-=dx*.006*settings.camSens;cam.pitch=clamp(cam.pitch+dy*.004*settings.camSens,-.05,1.25);drag.x=e.clientX;drag.y=e.clientY;cam.lastDrag=performance.now()/1000}}});
+const endPtr=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+  if(drag&&!drag.moved&&e.type==='pointerup'&&settings.tapMove&&state&&!paused){const hit=pickGround(e.clientX,e.clientY);if(hit&&hit.y>.25){player.target=hit;marker.position.set(hit.x,hit.y+.08,hit.z);marker.visible=true}}
+  if(ptrs.size===0)drag=null};
+canvas.addEventListener('pointerup',endPtr);canvas.addEventListener('pointercancel',endPtr);
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*(1+Math.sign(e.deltaY)*.1),3,40)},{passive:false});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+const _ray=new THREE.Raycaster();
+function pickGround(cx,cy){const r=canvas.getBoundingClientRect();_ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},camera);const o=_ray.ray.origin,d=_ray.ray.direction;let prev=0;for(let t=.5;t<2500;t+=Math.max(.5,t*.02)){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;if(y<heightAt(x,z)||y<0){let a=prev,b=t;for(let i=0;i<12;i++){const m=(a+b)/2,ym=o.y+d.y*m,xm=o.x+d.x*m,zm=o.z+d.z*m;if(ym<heightAt(xm,zm)||ym<0)b=m;else a=m}const X=o.x+d.x*b,Z=o.z+d.z*b;return{x:X,z:Z,y:heightAt(X,Z)}}prev=t}return null}
+function bindAct(id,fn){$(id).addEventListener('click',e=>{initAudio();fn();canvas.focus()})}
+bindAct('aGraze',()=>{grazeToggle=!grazeToggle});bindAct('aSniff',()=>sniff());bindAct('aCall',()=>callHerd());bindAct('aRest',()=>openRest());bindAct('aMap',()=>openMap());
+$('btnPause').addEventListener('click',()=>openPause());
+$('minimap').addEventListener('click',e=>{if(!state||paused)return;const r=e.target.getBoundingClientRect();const i=(e.clientX-r.left)/r.width*(GX-1),j=(e.clientY-r.top)/r.height*(GY-1);const x=(PX0+i*STEP-CX)*SC,z=(PY0+j*STEP-CZ)*SC,y=heightAt(x,z);if(y>.25){player.target={x,z,y};marker.position.set(x,y+.08,z);marker.visible=true;toast('Walking toward the spot you chose on the map.')}else toast('That spot is open water. Pick a place on land.')});
+
+/* ================= toasts & prompt ================= */
+function toast(msg,cls){const el=document.createElement('div');el.className='toast panel '+(cls||'');el.textContent=msg;const box=$('toasts');box.appendChild(el);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>el.remove(),cls==='big'?3200:6500)}
+
+/* ================= actions ================= */
+let sniffT=0,sniffCD=0,callT=0;
+function compass(dx,dz){const a=Math.atan2(dx,-dz);const n=['north','northeast','east','southeast','south','southwest','west','northwest'];return n[((Math.round(a/(Math.PI/4))%8)+8)%8]}
+function foodAt(k,se){const lf=se===3?WINTERS[state.winterType].access:LF[se];return SF[se]*S[k]*SMAX[k]+lf*L[k]*LMAX[k]*(se===3?2.5:1)}
+function sniff(){if(!state||paused||sniffCD>0)return;sniffCD=4;sniffT=4.5;const se=Math.floor(state.t)%4;
+  const pos=sniffPts.geometry.attributes.position.array,col=sniffPts.geometry.attributes.color.array;let n=0;
+  for(let i=0;i<600;i++){const a=Math.random()*6.28,r=4+Math.sqrt(Math.random())*60,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r,y=heightAt(x,z);if(y<.3)continue;const k=nearestV(x,z),q=clamp(foodAt(k,se)/(se===3?.35:.6),0,1);
+    pos[n*3]=x;pos[n*3+1]=y+.4+Math.random()*1.2;pos[n*3+2]=z;const c=q>.55?[.85,.9,.55]:q>.25?[.9,.66,.35]:[.55,.5,.48];col[n*3]=c[0];col[n*3+1]=c[1];col[n*3+2]=c[2];n++}
+  sniffPts.geometry.setDrawRange(0,n);sniffPts.geometry.attributes.position.needsUpdate=true;sniffPts.geometry.attributes.color.needsUpdate=true;
+  let best=-1,bv=0;for(let t=0;t<900;t++){const a=Math.random()*6.28,r=40+Math.random()*380,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r;const k=nearestV(x,z);if(!LAND[k])continue;const v=foodAt(k,se);if(v>bv){bv=v;best=k}}
+  const here=foodAt(nearestV(player.x,player.z),se);
+  let msg=here>.3*(se===3?.5:1)?'Good food right here. ':'Not much to eat here. ';
+  if(best>=0&&bv>here*1.2)msg+=`The air carries ${se===3?'lichen':se===1?'fresh sedge':'good grazing'} from the ${compass(vX(best)-player.x,vZ(best)-player.z)}.`;
+  const und=PLACES.filter(p=>p.type==='water'&&!state.discovered[p.id]).map(p=>[p,Math.hypot(p.x-player.x,p.z-player.z)]).sort((a,b)=>a[1]-b[1])[0];
+  if(und&&und[1]<700)msg+=` You smell fresh water to the ${compass(und[0].x-player.x,und[0].z-player.z)}.`;
+  toast(msg);
+}
+function callHerd(){if(!state||paused)return;callT=9;grunt(player.s<.8?1.8:1.1,.3);npcs.slice(0,6).forEach((d,i)=>grunt(d.type==='calf'?1.9:d.type==='bull'?.8:1,.12,.4+i*.25+Math.random()*.2));toast('You call out. The herd answers and gathers around you.')}
+
+/* ================= update ================= */
+function moveDeer(d,dx,dz,dt,maxSlope){
+  const sp=Math.hypot(dx,dz);if(sp<1e-4)return false;const nx=d.x+dx*dt,nz=d.z+dz*dt,h0=heightAt(d.x,d.z),h1=heightAt(nx,nz),dist=sp*dt,slope=(h1-h0)/dist;
+  const lake=lakeAt(nx,nz);const deep=lake&&h1<lake.level-.7;
+  if(h1<.15||deep||slope>maxSlope){if(heightAt(nx,d.z)>.15&&(heightAt(nx,d.z)-h0)/Math.abs(dx*dt||1)<maxSlope&&Math.abs(dx)>.01){d.x=nx;return true}if(heightAt(d.x,nz)>.15&&(heightAt(d.x,nz)-h0)/Math.abs(dz*dt||1)<maxSlope&&Math.abs(dz)>.01){d.z=nz;return true}return false}
+  d.x=nx;d.z=nz;return true}
+function groundDeer(d,dt){const h=heightAt(d.x,d.z);d.y+=(h-d.y)*Math.min(1,dt*14);const fx=Math.sin(d.yaw),fz=Math.cos(d.yaw),hf=heightAt(d.x+fx*.7*d.s,d.z+fz*.7*d.s),hb=heightAt(d.x-fx*.7*d.s,d.z-fz*.7*d.s);d.pitch=lerp(d.pitch,-Math.atan2(hf-hb,1.4*d.s),Math.min(1,dt*8))}
+function turnTo(d,target,dt,rate){let df=target-d.yaw;df=Math.atan2(Math.sin(df),Math.cos(df));d.yaw+=df*Math.min(1,dt*rate)}
+let tick=0,footT=0,nearCount=0;
+function updatePlayer(dt){
+  const pa=ageYears();const growth=clamp(pa/2.5,0,1);player.s=.55+.45*growth;player.legF=1+.2*(1-growth);player.adult=pa>=1.5;
+  {const t=state.t;const seasonal=t<.25?.15:Math.min(1,.15+(t-.25)/1.4);player.antler=pa<.35?0:Math.min(1,.28+.3*pa)*seasonal}
+  player.coat.setRGB(...(pa<1?[.62,.4,.25]:[.52,.44,.36]));
+  let ix=0,iz=0;if(keys.w||keys.arrowup)iz+=1;if(keys.s||keys.arrowdown)iz-=1;if(keys.a||keys.arrowleft)ix-=1;if(keys.d||keys.arrowright)ix+=1;
+  if(keys.z)cam.yaw+=dt*1.6;if(keys.c)cam.yaw-=dt*1.6;if(keys['+']||keys['='])cam.dist=Math.max(3,cam.dist-dt*10);if(keys['-'])cam.dist=Math.min(40,cam.dist+dt*10);
+  const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw);let mx=fx*iz+(-fz)*ix,mz=fz*iz+fx*ix;
+  let auto=false;
+  if(player.target&&!ix&&!iz){const dx=player.target.x-player.x,dz=player.target.z-player.z,dd=Math.hypot(dx,dz);if(dd<1.2){player.target=null;marker.visible=false}else{mx=dx/dd;mz=dz/dd;auto=true}}
+  const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml}
+  const running=(settings.runToggle?runToggled:keys.shift)||(auto&&player.target&&Math.hypot(player.target.x-player.x,player.target.z-player.z)>60);
+  const tired=player.energy<.18,exhausted=player.energy<.05;
+  const grazing=(grazeHeld||grazeToggle)&&ml<.1;
+  const base=player.adult?5:4,run=player.adult?13:10;let spd=ml>.05?(running&&!tired?run:base):0;if(exhausted)spd=Math.min(spd,2.2);
+  if(spd>0){const moved=moveDeer(player,mx*spd,mz*spd,dt,1.25);turnTo(player,Math.atan2(mx,mz),dt,8);if(!moved){player.target=null;marker.visible=false}player.speed=lerp(player.speed,moved?spd:0,Math.min(1,dt*8));if(grazeToggle)grazeToggle=false}
+  else player.speed=lerp(player.speed,0,Math.min(1,dt*8));
+  player.phase+=dt*player.speed/(.42*player.s);
+  groundDeer(player,dt);
+  player.g=lerp(player.g,grazing?1:0,Math.min(1,dt*5));
+  // energy
+  const se=Math.floor(state.t)%4,storm=state.storm.level,shel=sheltered();
+  let drain=.0022+(player.speed>6?.011:player.speed>.5?.0035:0);drain*=(pa<1?1.15:1)*(se===3?1.6:se===2?1.15:1)*(1+storm*(shel?.3:2.2));
+  let gain=0,act='Graze';
+  const mom=npcs.find(n=>n.role==='mother');const nearMom=mom&&pa<1&&Math.hypot(mom.x-player.x,mom.z-player.z)<5;
+  const lake=lakeAt(player.x,player.z);const nearWater=lake&&heightAt(player.x,player.z)<lake.level+.9;
+  if(nearMom)act='Nurse';else if(nearWater)act='Drink';
+  if(grazing){const k=nearestV(player.x,player.z);if(act==='Nurse')gain=.06;else if(act==='Drink')gain=.025;else{gain=foodAt(k,se)*.16;S[k]=Math.max(0,S[k]-.004*dt*10);L[k]=Math.max(0,L[k]-.0006*dt*10*(se===3?1:.3))}}
+  player.energy=clamp(player.energy-drain*dt+gain*dt,0,1);
+  $('aGrazeLbl').textContent=act;$('aGraze').classList.toggle('on',grazeToggle||grazeHeld);
+  const pr=$('prompt');let ptxt='';if(!grazing&&ml<.1){if(nearMom)ptxt='Press E to nurse';else if(nearWater)ptxt='Press E to drink'}if(grazing&&!nearMom&&!nearWater&&gain<.012)ptxt='Little to eat here. Try sniffing (F).';
+  pr.hidden=!ptxt;pr.textContent=ptxt;
+  if(player.energy<.12&&!state.warnedTired){state.warnedTired=true;toast(T().tired)}if(player.energy>.3)state.warnedTired=false;
+  footT-=dt*player.speed;if(footT<0){footT=.9*player.s;step(.05,snowSeason(state.t)>.4)}
+  if(mom&&pa<1){motherRing.visible=true;motherRing.position.set(mom.x,heightAt(mom.x,mom.z)+.06,mom.z);motherRing.scale.setScalar(mom.s)}else motherRing.visible=false;
+  if(marker.visible){marker.material.opacity=.55+Math.sin(performance.now()/250)*.25}
+}
+function sheltered(){return PLACES.some(p=>p.type==='shelter'&&Math.hypot(p.x-player.x,p.z-player.z)<p.r)}
+function updateNPCs(dt){
+  const N=npcs.length,calling=callT>0;nearCount=0;
+  for(let i=0;i<N;i++){const d=npcs[i];d.retarget-=dt;if(d.retarget<0){d.retarget=8+Math.random()*14;if(!d.role){d.offA+=(Math.random()-.5)*1.2;}d.look=(Math.random()-.5)*.8}
+    let r=d.offR*(calling&&!d.role?.4:1);const ax=player.x+Math.cos(d.offA)*r,az=player.z+Math.sin(d.offA)*r;
+    let dx=ax-d.x,dz=az-d.z,dd=Math.hypot(dx,dz);
+    if(dd>500){d.x=ax;d.z=az;d.y=heightAt(ax,az);if(!isLandAt(ax,az)){d.x=player.x;d.z=player.z}dd=0}
+    let sp=dd>45?11:dd>12||(calling&&dd>4)?5.5:dd>2.5?2:0;if(d.type==='calf')sp*=1.05;
+    let vx=dd>0?dx/dd*sp:0,vz=dd>0?dz/dd*sp:0;
+    for(let j=0;j<N;j++){if(j===i)continue;const o=npcs[j],ex=d.x-o.x,ez=d.z-o.z,e2=ex*ex+ez*ez;if(e2<2.6&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*2.5;vz+=ez/e*2.5}}
+    {const ex=d.x-player.x,ez=d.z-player.z,e2=ex*ex+ez*ez;if(e2<2.2&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*3;vz+=ez/e*3}}
+    const vs=Math.hypot(vx,vz);
+    if(vs>.3){const ok=moveDeer(d,vx,vz,dt,1.3);if(!ok){d.offA+=1+Math.random();d.retarget=3}turnTo(d,Math.atan2(vx,vz),dt,5);d.speed=lerp(d.speed,ok?vs:0,Math.min(1,dt*6))}else d.speed=lerp(d.speed,0,Math.min(1,dt*6));
+    d.phase+=dt*d.speed/(.42*d.s);groundDeer(d,dt);
+    d.grazeT-=dt;if(d.grazeT<0)d.grazeT=2+Math.random()*7;const wantG=d.speed<.4&&d.grazeT>1.4;d.g=lerp(d.g,wantG?1:0,Math.min(1,dt*3));
+    if(Math.hypot(d.x-player.x,d.z-player.z)<40)nearCount++}
+}
+function updateWeather(dt){
+  const st=state.storm,se=Math.floor(state.t)%4,len=settings.seasonLen;
+  if(se===3){const ft=state.t-3;
+    if(!st.on&&ft>st.next-12/len&&!st.warned){st.warned=true;toast('The wind is rising from the north, and the light has gone grey. A storm is coming. Find shelter.')}
+    if(!st.on&&ft>st.next){st.on=true;st.dur=(.18+Math.random()*.08);st.start=ft;st.exposed=0;st.total=0}
+    if(st.on){st.total+=dt;if(!sheltered())st.exposed+=dt;if(ft>st.start+st.dur){st.on=false;st.warned=false;st.next=ft+.2+Math.random()*.25;
+      if(st.exposed>st.total*.5){state.cond=Math.max(.05,state.cond-.04);toast('The storm passes. The herd stood exposed in the open and lost strength.')}else toast('The storm passes. Sheltering kept the herd’s strength up.')}}
+  }else{st.on=false;st.warned=false}
+  st.level=lerp(st.level,st.on?1:0,Math.min(1,dt*.5));
+}
+function updateDiscoveries(){
+  for(const p of PLACES){if(state.discovered[p.id])continue;let hit=false;
+    if(p.type==='far'){const d=Math.hypot(p.x-player.x,p.z-player.z);hit=d<1100&&player.z<pxToWorld(0,360).z}
+    else hit=Math.hypot(p.x-player.x,p.z-player.z)<p.r;
+    if(hit){state.discovered[p.id]=state.gen;chime();toast(p.type==='far'?`You see ${p.name} — ${p.note}.`:`Remembered: ${p.name} — ${p.note}.`,'memory');mapDirty=true}}
+}
+
+/* ================= camera & look ================= */
+const _tgt=new THREE.Vector3(),_cp=new THREE.Vector3(),_col=new THREE.Color();
+let titleOrbit=0;
+function updateCamera(dt){
+  if(!state||($('hud').hidden)){titleOrbit+=dt*(settings.reduced?.01:.03);const r=2600;camera.position.set(Math.cos(titleOrbit)*r,1100,Math.sin(titleOrbit)*r+300);camera.lookAt(0,0,250);return}
+  const now=performance.now()/1000;
+  if(settings.autoCam&&player.speed>1&&now-cam.lastDrag>2){let want=player.yaw+Math.PI,df=Math.atan2(Math.sin(want-cam.yaw),Math.cos(want-cam.yaw));cam.yaw+=df*Math.min(1,dt*.9)}
+  _tgt.set(player.x,player.y+1.1*player.s+.4,player.z);
+  const cp=Math.cos(cam.pitch);_cp.set(_tgt.x+Math.sin(cam.yaw)*cp*cam.dist,_tgt.y+Math.sin(cam.pitch)*cam.dist,_tgt.z+Math.cos(cam.yaw)*cp*cam.dist);
+  const gh=Math.max(heightAt(_cp.x,_cp.z),0)+.9;if(_cp.y<gh)_cp.y=gh;
+  camera.position.lerp(_cp,Math.min(1,dt*10));camera.lookAt(_tgt);
+}
+function updateLook(dt){
+  const t=state?state.t:1.3,storm=state?state.storm.level:0;
+  blendC(LOOK.top,t,skyMat.uniforms.top.value);blendC(LOOK.hor,t,skyMat.uniforms.hor.value);
+  const grey=_col.set(0x9aa3a8);skyMat.uniforms.top.value.lerp(grey,storm*.8);skyMat.uniforms.hor.value.lerp(grey,storm*.7);
+  scene.fog.color.copy(skyMat.uniforms.hor.value);
+  const winterHaze=snowSeason(t)>.5?.75:1;scene.fog.near=state&&!$('hud').hidden?lerp(140,18,storm):2000;scene.fog.far=state&&!$('hud').hidden?lerp(1900*winterHaze,120,storm):9000;
+  blendC(LOOK.sunC,t,sun.color);sun.intensity=blendN(LOOK.sunI,t)*(1-storm*.6);const el=blendN(LOOK.elev,t);
+  blendC(LOOK.hemiS,t,hemi.color);blendC(LOOK.hemiG,t,hemi.groundColor);blendC(LOOK.seaC,t,sea.material.color);
+  const c=state&&player?player:{x:0,y:0,z:0};const sd=new THREE.Vector3(Math.cos(.8)*Math.cos(el),Math.sin(el),Math.sin(.8)*Math.cos(el));
+  sun.position.set(c.x+sd.x*150,c.y+sd.y*150,c.z+sd.z*150);sun.target.position.set(c.x,c.y,c.z);
+  const ia=iceAmount(t);const P=ice.userData.p;for(let i=0;i<P.length;i++){const p=P[i],s=p[2]*ia;local(p[0],.1,p[1],s||.001,1,(s||.001)*.8,0,p[3],0);ice.setMatrixAt(i,_t)}ice.instanceMatrix.needsUpdate=true;ice.visible=ia>.01;
+  for(const l of LAKES)if(l.mesh)l.mesh.material.color.setHex(snowSeason(t)>.5?0xc9d8e0:0x3c6070);
+  const sg=blendSedge(t);tufts.material.color.setRGB(sg[0]*.95,sg[1]*.95,sg[2]*.95);const sn=snowSeason(t);lichens.material.color.setRGB(lerp(.84,.95,sn),lerp(.83,.96,sn),lerp(.63,.97,sn));
+  // snowfall
+  const snowing=state&&!$('hud').hidden?clamp((t>=2.85&&t<4?.35:t<.35?.2:0)+storm,0,1):0;snow.visible=snowing>.01;
+  if(snow.visible){const a=snow.geometry.attributes.position.array,n=Math.floor(3000*(settings.reduced?.4:1)*snowing),wind=1.5+storm*14;snow.geometry.setDrawRange(0,n);for(let i=0;i<n;i++){a[i*3+1]-=dt*(2.2+storm*3);a[i*3]+=dt*wind*.9;a[i*3+2]+=dt*wind*.4;if(a[i*3+1]<0){a[i*3+1]=40;a[i*3]=(Math.random()-.5)*90;a[i*3+2]=(Math.random()-.5)*90}if(a[i*3]>45)a[i*3]-=90}snow.geometry.attributes.position.needsUpdate=true;snow.position.set(camera.position.x,camera.position.y-14,camera.position.z)}
+  if(audio.ctx){const wv=settings.sound?(.05+.16*(t>=2.5||t<.3?1:.4)+.5*storm):0;audio.wind.g.gain.value=lerp(audio.wind.g.gain.value,wv,.05);audio.wind.f.frequency.value=420+storm*500+Math.sin(performance.now()/2300)*120;
+    let coast=0;if(player){for(let a=0;a<8;a++){const an=a/8*6.28;if(heightAt(player.x+Math.cos(an)*60,player.z+Math.sin(an)*60)<0)coast++}}audio.surf.g.gain.value=lerp(audio.surf.g.gain.value,settings.sound&&state?coast/8*.35:0,.05)}
+}
+function blendSedge(t){const[a,b,f]=sBlend(t);return[0,1,2].map(i=>lerp(LOOK.sedge[a][i],LOOK.sedge[b][i],f))}
+
+/* ================= HUD & maps ================= */
+const mapBase=document.createElement('canvas');mapBase.width=GX;mapBase.height=GY;
+function rebuildMapBase(){const g=mapBase.getContext('2d'),img=g.createImageData(GX,GY),col=colorAttr.array;for(let k=0;k<NV;k++){let r,gg,b;if(LAND[k]){r=col[k*3];gg=col[k*3+1];b=col[k*3+2];const lk=lakeAt(vX(k),vZ(k));if(lk&&HV[k]<lk.level){r=.3;gg=.45;b=.55}}else{const dp=clamp(-HV[k]/10,0,1);r=lerp(.27,.14,dp);gg=lerp(.38,.23,dp);b=lerp(.44,.3,dp)}img.data[k*4]=r*255;img.data[k*4+1]=gg*255;img.data[k*4+2]=b*255;img.data[k*4+3]=255}g.putImageData(img,0,0);mapDirty=false}
+const ICON={water:'#7fb2c6',shelter:'#d08a5c',peak:'#ecefe9',cape:'#cfd69a',meadow:'#9fc46a',far:'#a7b6b4'};
+function drawMap(cv,big){const g=cv.getContext('2d'),W=cv.width,H=cv.height,sx=W/(GX-1),sy=H/(GY-1);g.imageSmoothingEnabled=true;g.drawImage(mapBase,0,0,W,H);
+  const P=(x,z)=>[((x/SC+CX-PX0)/STEP)*sx,((z/SC+CZ-PY0)/STEP)*sy];
+  if(big){state.routes.forEach((rt,gi)=>{g.strokeStyle=`rgba(208,138,92,${.35+.15*gi/Math.max(1,state.routes.length)})`;g.setLineDash([4,4]);g.lineWidth=2;g.beginPath();rt.forEach((p,i)=>{const[a,b]=P(p[0],p[1]);i?g.lineTo(a,b):g.moveTo(a,b)});g.stroke()});g.setLineDash([]);
+    g.strokeStyle='rgba(207,214,154,.85)';g.lineWidth=2;g.beginPath();state.route.forEach((p,i)=>{const[a,b]=P(p[0],p[1]);i?g.lineTo(a,b):g.moveTo(a,b)});g.stroke()}
+  for(const p of PLACES){if(!state.discovered[p.id])continue;const[a,b]=P(p.x,p.z);g.fillStyle=ICON[p.type];g.strokeStyle='#0e1a20';g.lineWidth=big?2:1.5;const r=big?6:4;g.beginPath();
+    if(p.type==='shelter'){g.moveTo(a,b-r);g.lineTo(a+r,b+r*.8);g.lineTo(a-r,b+r*.8);g.closePath()}else if(p.type==='peak'){g.moveTo(a-r,b+r*.6);g.lineTo(a,b-r);g.lineTo(a+r,b+r*.6);g.closePath()}else if(p.type==='cape'||p.type==='far'){g.moveTo(a,b-r);g.lineTo(a+r,b);g.lineTo(a,b+r);g.lineTo(a-r,b);g.closePath()}else g.arc(a,b,r*.85,0,6.28);
+    g.fill();g.stroke();if(big){g.font='600 13px "Barlow Semi Condensed",sans-serif';g.lineWidth=3;g.strokeStyle='rgba(14,26,32,.9)';g.strokeText(p.name,a+9,b+4);g.fillStyle='#ecefe9';g.fillText(p.name,a+9,b+4)}}
+  g.fillStyle='rgba(236,239,233,.85)';for(const d of npcs){const[a,b]=P(d.x,d.z);g.fillRect(a-1,b-1,2,2)}
+  const[a,b]=P(player.x,player.z),r=big?9:6;g.save();g.translate(a,b);g.rotate(-player.yaw+Math.PI);g.fillStyle='#d08a5c';g.strokeStyle='#0e1a20';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-r);g.lineTo(r*.7,r*.7);g.lineTo(0,r*.35);g.lineTo(-r*.7,r*.7);g.closePath();g.fill();g.stroke();g.restore();
+  if(player.target){const[c,d]=P(player.target.x,player.target.z);g.strokeStyle='#cfd69a';g.lineWidth=2;g.beginPath();g.arc(c,d,big?7:4,0,6.28);g.stroke()}
+  g.fillStyle='rgba(236,239,233,.8)';g.font=`600 ${big?14:11}px "Barlow Semi Condensed",sans-serif`;g.fillText('N ↑',W-(big?34:26),big?20:14);
+}
+function setMeter(id,v,txt){$(id).querySelector('i').style.width=(clamp(v,0,1)*100).toFixed(0)+'%';if(txt!=null)$(id).querySelector('b').textContent=txt}
+const condWord=c=>c>.75?'Strong':c>.55?'Good':c>.35?'Thin':c>.18?'Weak':'Failing';
+function ageWord(a){if(a<.25)return'Newborn calf';if(a<1)return'Calf, first year';if(a<2)return'Yearling';if(a<3)return'Young cow';if(a<8)return`Cow, ${Math.floor(a)} years old`;return`Elder cow, ${Math.floor(a)} years old`}
+let hudT=0;
+function updateHUD(dt){hudT-=dt;if(hudT>0)return;hudT=.25;
+  const se=Math.floor(state.t)%4;$('hudName').textContent=state.name;$('hudGen').textContent=`Gen ${state.gen}`;$('hudAge').textContent=ageWord(ageYears());
+  $('hudSeason').textContent=`${SEASONS[se]} ${state.year}`;$('hudWeather').textContent=state.storm.on?'Storm':se===3?WINTERS[state.winterType].label:'';
+  $('hudSeasonBar').style.width=((state.t-se)*100).toFixed(1)+'%';
+  $('hudHerd').textContent=popTotal().toLocaleString();$('hudNear').textContent=`${nearCount} close by${sheltered()?' · in shelter':''}`;
+  setMeter('mEnergy',player.energy,Math.round(player.energy*100)+'%');setMeter('mCond',state.cond,condWord(state.cond));
+  const lp=state.lichenNow??100;setMeter('mLichen',lp/100,Math.round(lp)+'%');
+  if(mapDirty)rebuildMapBase();drawMap($('minimap'),false);
+}
+
+/* ================= screens ================= */
+let screenCloseable=false,onScreenClose=null;
+function openScreen(html,closeable,onClose){paused=true;$('card').innerHTML=html;$('screen').hidden=false;screenCloseable=closeable;onScreenClose=onClose||null;const f=$('card').querySelector('button.primary,button,input');f&&f.focus()}
+function closeScreen(){$('screen').hidden=true;paused=!state||state.ended;const cb=onScreenClose;onScreenClose=null;cb&&cb();canvas.focus()}
+function on(id,fn){const el=$(id);el&&el.addEventListener('click',fn)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+
+function hasSave(){try{return !!localStorage.getItem('stm-save-v1')}catch(e){return false}}
+function openTitle(){
+  $('hud').hidden=true;
+  openScreen(`<div class="coords">60°24′ N · 172°43′ W · Bering Sea</div>
+  <h1>St. Matthew<em>A Reindeer’s Journey</em></h1>
+  <p>In August 1944, 29 reindeer were carried by barge from Nunivak Island to St. Matthew, a narrow island of tundra and sea cliffs in the middle of the Bering Sea. There were no wolves, no bears, and no hunters. Only lichen, wind and winter.</p>
+  <p>You are born the next spring: a reindeer calf who will grow up, lead the herd and pass on what she learned. The goal is not the biggest herd. It is a herd and an island that are both still healthy, generations from now.</p>
+  <div class="field"><label class="lbl" for="inName">Your calf’s name</label><input id="inName" type="text" maxlength="18" value="Willow"></div>
+  <div class="field"><span class="lbl">How hardship is shown</span><div class="seg" role="group" aria-label="Tone">
+    <button id="tGentle" aria-pressed="${settings.tone==='gentle'}">Gentle (all ages)</button><button id="tReal" aria-pressed="${settings.tone==='realistic'}">Realistic</button></div></div>
+  <div class="row"><button class="btn primary" id="bStart">Begin in spring 1945</button>${hasSave()?'<button class="btn" id="bCont">Continue saved journey</button>':''}<button class="btn" id="bHelp">How to play</button><button class="btn" id="bSet">Settings</button></div>`,false);
+  on('tGentle',()=>{settings.tone='gentle';saveSettings();$('tGentle').setAttribute('aria-pressed','true');$('tReal').setAttribute('aria-pressed','false')});
+  on('tReal',()=>{settings.tone='realistic';saveSettings();$('tReal').setAttribute('aria-pressed','true');$('tGentle').setAttribute('aria-pressed','false')});
+  on('bStart',()=>{initAudio();newGame(($('inName').value||'Willow').trim().slice(0,18));beginPlay();setTimeout(()=>{toast('Stay close to your mother, the cow with the pale ring beneath her.');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Tap the ground to walk there. Drag to look around. Tap Nurse to feed.':'Walk with W A S D, or click the ground. Hold E to nurse. Press H for all controls.'),3500)},600)});
+  on('bCont',()=>{initAudio();if(loadGame())beginPlay();else toast('That save could not be read. Start a new journey instead.')});
+  on('bHelp',()=>openHelp(false));on('bSet',()=>openSettings(()=>openTitle()));
+}
+function beginPlay(){$('screen').hidden=true;$('hud').hidden=false;paused=false;cam.yaw=player.yaw+Math.PI;camera.position.set(player.x,player.y+40,player.z+40);canvas.focus();recolor()}
+function openHelp(inGame){
+  openScreen(`<h2>How to play</h2>
+  <p>Lead your herd across St. Matthew Island through the seasons. Grazing wears the lichen down, and lichen grows back slowly. Where you take the herd, and how large it grows, decides whether the island can feed it through a hard winter.</p>
+  <h3>Controls</h3>
+  <div class="keys"><kbd>W A S D</kbd><span>Walk (or the arrow keys)</span><kbd>Shift</kbd><span>Run (hold, or toggle in Settings)</span><kbd>Click / tap ground</kbd><span>Walk to that spot; click the map to travel far</span><kbd>Drag</kbd><span>Turn the camera; scroll or pinch to zoom; Z and C also turn it</span>
+  <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Sniff: shows how rich the ground is nearby and where better food lies</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map</span><kbd>Esc</kbd><span>Pause</span></div>
+  <h3>What the colours mean</h3>
+  <p>Pale cream ground is healthy lichen. Dark brown patches are lichen that has been grazed away. In winter, snow hides everything and the herd must dig. Sniff (F) to sense what is underneath.</p>
+  <h3>Generations</h3>
+  <p>From age three your calf is born each spring. When you are ready, continue the journey as your daughter. Places you discovered stay on the herd’s map, and your old routes show as dashed lines.</p>
+  <div class="row"><button class="btn primary" id="bBack">${inGame?'Back to the island':'Back'}</button></div>`,true,inGame?null:()=>openTitle());
+  on('bBack',()=>closeScreen());
+}
+function segHTML(id,opts,val){return `<div class="seg" role="group" id="${id}">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${String(v)===String(val)}">${l}</button>`).join('')}</div>`}
+function openSettings(back){
+  const s=settings;
+  openScreen(`<h2>Settings</h2><div class="settings">
+  <div class="setting"><span>How hardship is shown</span>${segHTML('sTone',[['gentle','Gentle'],['realistic','Realistic']],s.tone)}<small>Gentle says animals “did not return”. Realistic names starvation and death plainly, without graphic images.</small></div>
+  <div class="setting"><span>Season length</span>${segHTML('sLen',[[60,'1 min'],[120,'2 min'],[240,'4 min']],s.seasonLen)}<small>Real minutes per season. Shorter seasons show long-term change sooner.</small></div>
+  <div class="setting"><span>Running</span>${segHTML('sRun',[['false','Hold Shift'],['true','Shift toggles']],s.runToggle)}</div>
+  <div class="setting"><span>Click or tap to walk</span>${segHTML('sTap',[['true','On'],['false','Off']],s.tapMove)}<small>Lets you play with a mouse or one finger only.</small></div>
+  <div class="setting"><span>Camera follows behind you</span>${segHTML('sAuto',[['true','On'],['false','Off']],s.autoCam)}</div>
+  <div class="setting"><span>Camera sensitivity</span>${segHTML('sCam',[[.5,'Low'],[1,'Normal'],[1.6,'High']],s.camSens)}</div>
+  <div class="setting"><span>Text size</span>${segHTML('sUI',[[1,'100%'],[1.2,'120%'],[1.4,'140%']],s.uiScale)}</div>
+  <div class="setting"><span>High-contrast panels</span>${segHTML('sHC',[['false','Off'],['true','On']],s.contrast)}</div>
+  <div class="setting"><span>Reduced motion</span>${segHTML('sRM',[['false','Off'],['true','On']],s.reduced)}<small>Less snowfall and a slower title camera.</small></div>
+  <div class="setting"><span>Sound</span>${segHTML('sSnd',[['true','On'],['false','Off']],s.sound)}</div>
+  <div class="setting"><span>Historical winters</span>${segHTML('sHW',[['true','On'],['false','Off']],s.histWinters)}<small>When on, the winter of 1963–64 brings deep snow, as it did on the real island.</small></div>
+  <div class="setting"><span>Notes from the real island</span>${segHTML('sHN',[['true','On'],['false','Off']],s.histNotes)}</div>
+  </div><div class="row"><button class="btn primary" id="bDone">Done</button></div>`,true,back);
+  const bindSeg=(id,key,conv)=>$(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[key]=conv(b.dataset.v);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));saveSettings()}));
+  const bool=v=>v==='true',num=v=>+v,str=v=>v;
+  bindSeg('sTone','tone',str);bindSeg('sLen','seasonLen',num);bindSeg('sRun','runToggle',bool);bindSeg('sTap','tapMove',bool);bindSeg('sAuto','autoCam',bool);bindSeg('sCam','camSens',num);bindSeg('sUI','uiScale',num);bindSeg('sHC','contrast',bool);bindSeg('sRM','reduced',bool);bindSeg('sSnd','sound',bool);bindSeg('sHW','histWinters',bool);bindSeg('sHN','histNotes',bool);
+  on('bDone',()=>closeScreen());
+}
+function openPause(){if(!state||!$('screen').hidden)return;
+  openScreen(`<h2>Paused</h2><p>${esc(state.name)}, ${ageWord(ageYears()).toLowerCase()}. ${SEASONS[Math.floor(state.t)%4]} ${state.year}. Your journey is saved at the start of each season.</p>
+  <div class="row"><button class="btn primary" id="bRes">Resume</button><button class="btn" id="bMapP">Herd memory map</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bHelpP">How to play</button><button class="btn" id="bQuit">Back to title</button></div>`,true);
+  on('bRes',closeScreen);on('bMapP',()=>{$('screen').hidden=true;openMap()});on('bSetP',()=>openSettings());on('bHelpP',()=>openHelp(true));on('bQuit',()=>{saveGame();state=null;openTitle()});
+}
+function openMap(){if(!state||!$('screen').hidden)return;
+  openScreen(`<h2>The herd’s memory</h2><p style="font-size:1em">Places your family line has found. Dashed lines are routes walked by earlier generations; the pale line is your own path. Click the map to walk there.</p>
+  <canvas id="bigmap" width="762" height="702"></canvas>
+  <div class="maplegend"><span style="color:${ICON.water}">● Water</span><span style="color:${ICON.shelter}">▲ Shelter</span><span style="color:${ICON.peak}">▲ Summit</span><span style="color:${ICON.cape}">◆ Cape</span><span style="color:${ICON.meadow}">● Summer grazing</span><span>${Object.keys(state.discovered).length} of ${PLACES.length} places found</span></div>
+  <div class="row"><button class="btn primary" id="bCloseMap">Back to the island</button></div>`,true);
+  if(mapDirty)rebuildMapBase();drawMap($('bigmap'),true);
+  $('bigmap').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const i=(e.clientX-r.left)/r.width*(GX-1),j=(e.clientY-r.top)/r.height*(GY-1);const x=(PX0+i*STEP-CX)*SC,z=(PY0+j*STEP-CZ)*SC,y=heightAt(x,z);if(y>.25){player.target={x,z,y};marker.position.set(x,y+.08,z);marker.visible=true;closeScreen()}});
+  on('bCloseMap',closeScreen);
+}
+function openRest(){if(!state||!$('screen').hidden)return;const se=Math.floor(state.t)%4;
+  openScreen(`<h2>Rest until ${se===3?'spring':SEASONS[se+1].toLowerCase()}?</h2><p>The herd stays and grazes around where you are now while the rest of ${SEASONS[se].toLowerCase()} passes. Resting in one place for a whole season puts heavy pressure on the ground here.</p>
+  <div class="row"><button class="btn primary" id="bRestY">Rest</button><button class="btn" id="bRestN">Keep exploring</button></div>`,true);
+  on('bRestY',()=>{$('screen').hidden=true;paused=false;for(let i=0;i<20;i++)TRAIL[nearestV(player.x,player.z)]+=1;state.t=Math.floor(state.t)+.999;advanceSeason(true)});on('bRestN',closeScreen);
+}
+function openAutumn(){
+  openScreen(`<div class="coords">Autumn ${state.year} · the rut</div><h2>The herd gathers</h2>
+  <p>The days shorten and the bulls grow restless. The herd will follow your lead through the rut. Where does it spend the autumn?</p>
+  <div class="choice">${AUTUMN.map((a,i)=>`<button data-i="${i}"><b>${a.title}</b><span>${a.desc}</span></button>`).join('')}</div>`,false);
+  $('card').querySelectorAll('.choice button').forEach(b=>b.addEventListener('click',()=>{state.autumnChoice=+b.dataset.i;closeScreen();toast(AUTUMN[state.autumnChoice].title+'.')}));
+}
+const NOTES={
+  1945:'The first calves were born on St. Matthew in the spring of 1945. With no predators and thick, untouched lichen, nearly every calf survived.',
+  1957:'In the summer of 1957, biologist David Klein counted about 1,350 reindeer on the real island, almost all of them fat and in excellent condition.',
+  1963:'By the summer of 1963 the real herd had grown to about 6,000. Scientists later estimated the island could support roughly 1,670 reindeer over the long term. The lichen was already badly overgrazed.',
+  1964:'The winter of 1963–64 brought record snow. Reindeer could not reach the little lichen that was left, and most of the herd starved.',
+  1966:'A survey in 1966 found only 42 reindeer: 41 females and one male whose antlers suggested he could not father calves. The herd died out by the 1980s.'
+};
+function openReport(){
+  const p=state.pop,N=popTotal(),lp=lichenPct();state.lichenNow=lp;const dl=lp-state.lastLichen;
+  const yr=state.year;state.history.push({year:yr+1,n:N,lichen:lp,cond:state.cond,winter:state.winterType});
+  const real=Object.entries(NOTES).filter(([y])=>+y===yr+1||+y===yr).map(([,t])=>t);
+  let bal=dl<-3?'The herd is eating lichen faster than it can grow back.':dl>1?'The lichen is recovering.':'The lichen is holding about steady.';
+  const good=lp>=50&&state.cond>=.5&&N>=20;if(good)state.balanceYears++;else state.balanceYears=0;
+  const pa=ageYears()+0.25;const canPass=state.myCalf&&pa>=4;const mustPass=pa>=12.75;
+  const ended=N<3;
+  const lossLine=state.winterLoss>0?T().winterLoss(state.winterLoss):'Every reindeer made it through the winter.';
+  const sumLine=state.summerLoss>0?' '+T().calfLoss(state.summerLoss):'';
+  openScreen(`<div class="coords">Field survey · spring ${yr+1}</div><h2>Winter ${yr}–${String(yr+1).slice(2)}: ${WINTERS[state.winterType].label.toLowerCase()}</h2>
+  <div class="stats"><div class="stat"><b>${N.toLocaleString()}</b><span>reindeer alive</span></div><div class="stat"><b>${Math.round(lp)}%</b><span>lichen remaining</span></div><div class="stat"><b>${condWord(state.cond)}</b><span>herd condition</span></div><div class="stat"><b>${state.births.toLocaleString()}</b><span>calves born last spring</span></div></div>
+  <p>${lossLine}${sumLine} ${bal}</p>
+  ${state.balanceYears>=3?`<div class="note good">The herd and the island have stayed in balance for ${state.balanceYears} years in a row.</div>`:''}
+  ${settings.histNotes&&real.length?`<div class="note"><span class="lbl">On the real island</span><p style="font-size:1em;margin:4px 0">${real.join(' ')}</p></div>`:''}
+  <h3>Herd and lichen over the years</h3>
+  <div class="legend"><span><i style="background:var(--sea)"></i>Your herd (log scale)</span><span><i style="background:var(--lichen)"></i>Lichen remaining</span><span><i style="background:var(--rust);height:8px;width:8px;border-radius:50%"></i>Real herd counts</span></div>
+  <div class="chartwrap"><canvas id="chart" width="1160" height="420"></canvas></div>
+  ${ended?`<p>${T().end}</p>`:''}
+  <div class="row">${ended?'<button class="btn primary" id="bEnd">See how it ended</button>':mustPass?`<button class="btn primary" id="bPass">Continue as ${esc(state.myCalfName||'a calf of the herd')}</button>`:`<button class="btn primary" id="bNext">Into spring ${yr+1}</button>${canPass?`<button class="btn" id="bPass">Continue as your daughter, ${esc(state.myCalfName)}</button>`:''}`}</div>`,false);
+  drawChart($('chart'));
+  state.lastLichen=lp;
+  on('bNext',()=>{closeScreen();startSeason(0)});
+  on('bPass',()=>openHandoff(mustPass));
+  on('bEnd',()=>openEnding());
+}
+function drawChart(cv){const g=cv.getContext('2d'),W=cv.width,H=cv.height,pl=86,pr=70,pt=24,pb=56;g.clearRect(0,0,W,H);
+  const css=getComputedStyle(document.documentElement),fg=css.getPropertyValue('--muted').trim()||'#a7b6b4';
+  const h=state.history;const y0=1944,y1=Math.max(1966,h.length?h[h.length-1].year:1950);
+  const X=y=>pl+(y-y0)/(y1-y0)*(W-pl-pr),Yn=n=>pt+(1-Math.log10(Math.max(1,n))/4)*(H-pt-pb),Yl=v=>pt+(1-v/100)*(H-pt-pb);
+  g.font='22px "Barlow Semi Condensed",sans-serif';g.fillStyle=fg;g.strokeStyle='rgba(167,182,180,.18)';g.lineWidth=1;
+  for(const n of[1,10,100,1000,10000]){const y=Yn(n);g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.textAlign='right';g.fillText(n.toLocaleString(),pl-10,y+7)}
+  g.textAlign='left';for(const v of[0,50,100])g.fillText(v+'%',W-pr+10,Yl(v)+7);
+  g.textAlign='center';const stepY=(y1-y0)>40?10:5;for(let y=Math.ceil(y0/stepY)*stepY;y<=y1;y+=stepY)g.fillText(y,X(y),H-pb+32);
+  const line=(pts,col,w)=>{if(pts.length<1)return;g.strokeStyle=col;g.lineWidth=w;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();const[lx,ly]=pts[pts.length-1];g.fillStyle=col;g.beginPath();g.arc(lx,ly,6,0,6.28);g.fill()};
+  const lich=css.getPropertyValue('--lichen').trim(),seaC=css.getPropertyValue('--sea').trim(),rust=css.getPropertyValue('--rust').trim();
+  line([[X(1945),Yl(100)],...h.map(e=>[X(e.year),Yl(e.lichen)])],lich,4);
+  line([[X(1944),Yn(29)],...h.map(e=>[X(e.year),Yn(e.n)])],seaC,4);
+  g.fillStyle=rust;for(const[y,n]of Object.entries(HIST)){g.beginPath();g.arc(X(+y),Yn(n),7,0,6.28);g.fill()}
+}
+function openHandoff(forced){const old=state.name,nm=state.myCalfName||NAMES[state.nameIdx%NAMES.length];
+  openScreen(`<h2>The next generation</h2><p>${forced?T().elder(esc(old))+' ':''}${forced?'':esc(old)+' will walk with the herd as an elder. '}Her daughter carries on, remembering the places and routes her mother found.</p>
+  <div class="field"><label class="lbl" for="inName2">Daughter’s name</label><input id="inName2" type="text" maxlength="18" value="${esc(nm)}"></div>
+  <div class="row"><button class="btn primary" id="bGo">Continue as her</button>${forced?'':'<button class="btn" id="bNot">Not yet</button>'}</div>`,false);
+  on('bGo',()=>{const n=($('inName2').value||nm).trim().slice(0,18);handoff(n,forced);closeScreen();startSeason(0)});
+  on('bNot',()=>openReport());
+}
+function handoff(n,forced){
+  state.routes.push(state.route.slice(0));if(state.routes.length>4)state.routes.shift();state.route=[];
+  const calf=npcs.find(d=>d.role==='mycalf');const old={x:player.x,z:player.z,yaw:player.yaw};
+  if(calf){player.x=calf.x;player.z=calf.z;player.yaw=calf.yaw}
+  state.gen++;state.name=n;state.birthYear=state.year;state.nameIdx++;state.myCalf=false;state.myCalfName=null;
+  player.energy=Math.max(player.energy,.7);
+  if(!forced){const d=mkDeer(old.x,old.z,'cow');d.seed=(Math.random()*1e6)|0;d.role='mother';npcs.push(d)}
+}
+function openEnding(){state.ended=true;const h=state.history,peak=h.reduce((m,e)=>Math.max(m,e.n),29);
+  openScreen(`<h2>The herd is gone</h2><p>${T().end}</p>
+  <div class="stats"><div class="stat"><b>${h.length}</b><span>years on the island</span></div><div class="stat"><b>${peak.toLocaleString()}</b><span>largest herd</span></div><div class="stat"><b>${state.gen}</b><span>generations you played</span></div></div>
+  <p>On the real St. Matthew Island, 29 reindeer became about 6,000 in under twenty years, then crashed to 42 after the winter of 1963–64. A herd that grew more slowly, and left lichen to regrow, could have lasted.</p>
+  <div class="row"><button class="btn primary" id="bAgain">Begin again</button></div>`,false);
+  try{localStorage.removeItem('stm-save-v1')}catch(e){}
+  on('bAgain',()=>{state=null;openTitle()});
+}
+
+/* ================= save / load ================= */
+function q8(a){let s='';const u=new Uint8Array(landIdx.length);for(let i=0;i<landIdx.length;i++)u[i]=Math.round(clamp(a[landIdx[i]],0,1)*255);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function uq8(b,a){const s=atob(b);for(let i=0;i<landIdx.length;i++)a[landIdx[i]]=s.charCodeAt(i)/255}
+function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v1',JSON.stringify(o))}catch(e){}}
+function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
+  player=mkDeer(px,pz,'calf');player.yaw=pyaw;player.energy=pe;npcs=[];syncHerd(true);placeBands();recolor();rebuildDetail(player.x,player.z);toast(`${SEASONS[Math.floor(state.t)%4]} ${state.year}. Welcome back, ${state.name}.`,'big');return true}catch(e){return false}}
+
+/* ================= main loop ================= */
+let last=performance.now(),routeT=0,colorT=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const w=innerWidth,h=innerHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+  if(state&&!paused&&!$('hud').hidden){
+    state.t+=dt/settings.seasonLen;
+    if(Math.floor(state.t)>Math.floor(state.t-dt/settings.seasonLen)||state.t>=4){state.t=Math.min(state.t,Math.floor(state.t-1e-9)+.9999);advanceSeason(false)}
+    if(!paused){
+      sniffCD-=dt;callT-=dt;
+      updatePlayer(dt);updateNPCs(dt);updateWeather(dt);
+      tick+=dt;if(tick>.5){tick=0;TRAIL[nearestV(player.x,player.z)]+=1;updateDiscoveries();const st=sedgeTarget(state.t);for(const k of landIdx)S[k]+=(st-S[k])*.02}
+      routeT+=dt;if(routeT>4){routeT=0;state.route.push([Math.round(player.x),Math.round(player.z)]);if(state.route.length>1500)state.route.splice(0,500)}
+      colorT+=dt;if(colorT>2){colorT=0;recolor();state.lichenNow=lichenPct()}
+      detailTimer-=dt;if(Math.hypot(player.x-detailAt.x,player.z-detailAt.z)>6||detailTimer<0){detailTimer=4;rebuildDetail(player.x,player.z)}
+    }
+    updateHUD(dt);
+  }
+  if(sniffT>0){sniffT-=dt;sniffPts.material.opacity=clamp(sniffT/1.5,0,1)*.95;const a=sniffPts.geometry.attributes.position.array;for(let i=1;i<a.length;i+=3)a[i]+=dt*.25;sniffPts.geometry.attributes.position.needsUpdate=true}else sniffPts.material.opacity=0;
+  if(state&&player){beginDeer();drawDeer(player);for(const d of npcs)drawDeer(d);endDeer()}
+  updateCamera(dt);sky.position.copy(camera.position);updateLook(dt);
+  renderer.render(scene,camera);
+}
+(async function boot(){
+  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();state=null;recolorTitle();applySettings();$('loading').remove();openTitle();requestAnimationFrame(frame)}
+  catch(err){$('loading').textContent='The island could not be drawn on this device. Try a recent version of Chrome, Edge, Firefox or Safari.';console.error(err)}
+})();
+function recolorTitle(){const s=state;state={t:1.3,winterType:'normal'};recolor();state=s}
+window.__stm={get state(){return state},ff(years){let out=[];for(let y=0;y<years*4;y++){const se=Math.floor(state.t)%4;endOfSeason(se,true);if(se===3){const N=popTotal();out.push([state.year+1,N,Math.round(lichenPct()),+state.cond.toFixed(2),state.winterType]);state.lastLichen=lichenPct();state.history.push({year:state.year+1,n:N,lichen:lichenPct()});startSeason(0)}else startSeason(se+1);if(se===1){state.autumnChoice=state.autumnChoice;$('screen').hidden=true;paused=false}}return out}};
+</script>
