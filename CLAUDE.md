@@ -13,7 +13,8 @@ This project has no desire to save student data of any kind. Collecting it is no
 The project owner works in data governance and cyber defense. This "no student data" design is a deliberate commitment and a selling point for schools (it avoids COPPA and FERPA data-collection concerns). Keep the lesson guide's privacy section accurate whenever features change.
 
 ## Other standing decisions
-- Real geography of St. Matthew Island, Alaska (traced from the owner's map); no predators, true to the real island.
+- Real geography of St. Matthew Island, Alaska, built from OpenStreetMap coastline and real elevation data (the owner chose the fully real shape over the early map tracing); no predators, true to the real island. Wildlife is scenery only.
+- The LORAN station appears staffed in 1945-46 and as ruins afterwards; its exact site is not published, so it is labelled approximate.
 - Look: soft, dreamy watercolour with thin lines, warm earthy tones, realistic animals, and a faded "memory of the past" feel.
 - Audience: all ages, with a gentle/realistic setting; classroom mode for grades 3-8, aligned to NGSS; target devices are Chromebooks and tablets.
-- Build: edit `src/game.template.html`, then run `python3 build.py data/terrain.b64` to produce `index.html`.
+- Build: edit `src/game.template.html`, then run `python3 build.py` to produce `index.html`. Terrain data: `tools/fetch_sources.py` then `tools/terrain_real.py`.

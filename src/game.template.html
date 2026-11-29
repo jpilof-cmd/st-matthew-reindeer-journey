@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .herdline b{font-family:var(--font-display);font-size:1.45em;font-variant-numeric:tabular-nums}
 .herdline span{color:var(--muted)}
 .hud-br{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:6px}
-#minimap{display:block;width:calc(190px*var(--ui-scale));height:auto;aspect-ratio:381/351;max-width:34vw;cursor:crosshair;border-radius:4px}
+#minimap{display:block;width:calc(170px*var(--ui-scale));height:auto;max-width:34vw;cursor:crosshair;border-radius:4px}
 .hud-tr{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px}
 .iconbtn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-weight:600;letter-spacing:.04em}
 .iconbtn:hover{border-color:var(--lichen)}
@@ -211,7 +211,8 @@ details.ans p{font-size:1em;margin:4px 0}
 'use strict';
 /* ================= constants & helpers ================= */
 const TERRAIN_B64='__TERRAIN__';
-const GX=381,GY=351,PX0=40,PY0=70,STEP=2,CX=420,CZ=420,SC=6,VS=0.15,NV=GX*GY,CELL=STEP*SC;
+const WORLD=__WORLD__;
+const GX=WORLD.gx,GY=WORLD.gy,PX0=0,PY0=0,STEP=1,CX=(GX-1)/2,CZ=(GY-1)/2,SC=12,VS=0.15,NV=GX*GY,CELL=STEP*SC;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const $=id=>document.getElementById(id);
@@ -255,26 +256,23 @@ let CLS=null;const SL=()=>(CLS&&CLS.sl)||settings.seasonLen;
 /* ================= world data ================= */
 const HM=new Float32Array(NV),HV=new Float32Array(NV),LAND=new Uint8Array(NV),SLOPE=new Float32Array(NV),VAR=new Float32Array(NV);
 const LMAX=new Float32Array(NV),SMAX=new Float32Array(NV),L=new Float32Array(NV),S=new Float32Array(NV),TRAIL=new Float32Array(NV);
-let landIdx=null,CL=0,DPS=0;
-const PLACES=[
-  {id:'gor',name:'Glory of Russia Cape',type:'cape',px:268,py:262,r:110,note:'the island’s northern tip'},
-  {id:'upright',name:'Cape Upright',type:'cape',px:738,py:710,r:110,note:'the far southeast point'},
-  {id:'n365',name:'North summit · 365 m',type:'peak',px:234,py:300,r:90,note:'a high, windswept lookout'},
-  {id:'s457',name:'High ridge · 457 m',type:'peak',px:462,py:645,r:90,note:'the island’s highest ground'},
-  {id:'hall',name:'Hall Island',type:'far',px:114,py:158,r:0,note:'a separate island across Sarychev Strait'},
-  {id:'strait',name:'Sarychev Strait',type:'far',px:185,py:235,r:0,note:'cold, fast water between the islands'},
-  {id:'lake1',name:'Neck Lake',type:'water',px:332,py:505,r:70,note:'fresh water'},
-  {id:'lake2',name:'Twin Pond Flats',type:'water',px:382,py:548,r:60,note:'fresh water'},
-  {id:'lake3',name:'Ridge Tarn',type:'water',px:515,py:598,r:55,note:'fresh water'},
-  {id:'sh1',name:'Lee of the North Hills',type:'shelter',px:262,py:425,r:75,note:'out of the north wind'},
-  {id:'sh2',name:'Hollow under the Ridge',type:'shelter',px:470,py:603,r:75,note:'out of the north wind'},
-  {id:'sh3',name:'Southeast Gullies',type:'shelter',px:620,py:650,r:70,note:'out of the north wind'},
-  {id:'flats',name:'Sedge Flats',type:'meadow',px:300,py:478,r:80,note:'rich summer grazing'}
-];
-const LAKES=[{px:332,py:505,r:16*SC*1.15},{px:382,py:548,r:14*SC*1.15},{px:515,py:598,r:12*SC*1.15}];
+let landIdx=null,simIdx=null,CL=0,DPS=0;const MAIN=new Uint8Array(NV);
+const PLACE_NOTE={
+  'Glory of Russia Cape':'the northern tip of the island','Cape Upright':'tall sea cliffs at the far southeast point','Peak Point':'a headland above the sea',
+  'Lunda Head':'puffin cliffs (lunda is the puffin’s scientific name)','Kittiwake Head':'a seabird cliff full of kittiwakes','Bull Seal Point':'where seals haul out to rest',
+  'Cape Hall':'the far side of Hall Island','Sugarloaf Mountain':'a high, rounded summit','Sarichef Strait':'cold, fast water between St. Matthew and Hall Island',
+  'Hall Island':'a separate, steep island across Sarichef Strait','Pinnacle Rock':'a lone rock tower far out to the south',
+  'LORAN Station (approximate site)':'the Coast Guard radio station where your herd first came ashore'};
+const PLACES=WORLD.places.filter(p=>p.name!=='Hall Island summit').map((p,i)=>({id:'w'+i,name:p.name,type:p.type,px:p.gi,py:p.gj,r:p.type==='far'?0:p.type==='station'?150:130,note:PLACE_NOTE[p.name]||'a landmark on the island'}));
+const STATION=PLACES.find(p=>p.type==='station');
+const LAKES=WORLD.lakes.map((l,i)=>({name:l.name,levelM:l.level,poly:l.poly}));
+WORLD.lakes.forEach((l,i)=>{if(i<4){const c=l.poly.reduce((a,q)=>[a[0]+q[0]/l.poly.length,a[1]+q[1]/l.poly.length],[0,0]);PLACES.push({id:'lk'+i,name:l.name||(i===1?'Big pond':i===2?'Tundra pond':'Small tarn'),type:'water',px:c[0],py:c[1],r:110,note:'fresh water'})}});
 
 function heightAt(x,z){const fi=(x/SC+CX-PX0)/STEP,fj=(z/SC+CZ-PY0)/STEP;if(fi<0||fj<0||fi>=GX-1||fj>=GY-1)return -30;const i=fi|0,j=fj|0,fx=fi-i,fy=fj-j,a=HV[j*GX+i],d=HV[j*GX+i+1],b=HV[(j+1)*GX+i],c=HV[(j+1)*GX+i+1];return fx+fy<=1?a+(d-a)*fx+(b-a)*fy:c+(b-c)*(1-fx)+(d-c)*(1-fy)}
-function lakeAt(x,z){for(const l of LAKES){if(l.level==null)continue;const dx=x-l.x,dz=z-l.z;if(dx*dx+dz*dz<l.r*l.r)return l}return null}
+function inPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function lakeAt(x,z){for(const l of LAKES){if(l.level==null||x<l.bb[0]||x>l.bb[2]||z<l.bb[1]||z>l.bb[3])continue;if(inPoly(x,z,l.pts))return l}return null}
+let STREAMPTS=[];function nearStream(x,z,r=5){for(const q of STREAMPTS){const dx=q[0]-x,dz=q[1]-z;if(dx*dx+dz*dz<r*r)return true}return false}
+const SHELTER=new Float32Array(NV),EXPOSE=new Float32Array(NV),WACC=new Float32Array(NV);let ISLAND_C={x:0,z:0};
 function isLandAt(x,z){return heightAt(x,z)>0.2}
 
 async function loadTerrain(){
@@ -289,10 +287,34 @@ async function loadTerrain(){
     let lm=(.25+.75*smooth(12,170,e)-.6*Math.max(0,SLOPE[k]-.45))*(.55+.6*n1);if(HV[k]<2)lm*=.4;LMAX[k]=clamp(lm,.03,1);
     SMAX[k]=clamp((1.15-e/110)*(.5+.7*n2)*(SLOPE[k]<.5?1:.35),.06,1);L[k]=1;S[k]=.2}
   landIdx=Int32Array.from(li);
-  for(const k of landIdx)CL+=LMAX[k];
+  {const seed=STATION?nearestV(pxToWorld(STATION.px,STATION.py).x,pxToWorld(STATION.px,STATION.py).z):li[0],q=[seed];MAIN[seed]=1;
+   while(q.length){const k=q.pop(),i=k%GX,j=(k/GX)|0;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const u=i+di,v=j+dj;if(u<0||v<0||u>=GX||v>=GY)continue;const n=v*GX+u;if(LAND[n]&&!MAIN[n]){MAIN[n]=1;q.push(n)}}}
+   simIdx=Int32Array.from(li.filter(k=>MAIN[k]))}
+  for(const k of simIdx)CL+=LMAX[k];
   DPS=CL*1.8e-5;
-  for(const l of LAKES){const p=pxToWorld(l.px,l.py);l.x=p.x;l.z=p.z;let rim=1e9;for(let a=0;a<32;a++){const an=a/32*Math.PI*2;rim=Math.min(rim,heightAt(l.x+Math.cos(an)*l.r,l.z+Math.sin(an)*l.r))}const ch=heightAt(l.x,l.z);const lev=Math.min(rim-.35,ch+(rim-ch)*.6);l.level=lev>ch+.3?lev:null;
-    if(l.level!=null)for(const k of landIdx){const dx=vX(k)-l.x,dz=vZ(k)-l.z;if(dx*dx+dz*dz<(l.r*1.6)**2)SMAX[k]=Math.min(1,SMAX[k]+.3)}}
+  for(const l of LAKES){l.pts=l.poly.map(q=>{const w=pxToWorld(q[0],q[1]);return[w.x,w.z]});l.level=l.levelM*VS;
+    let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,ax=0,az=0;for(const q of l.pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);ax+=q[0];az+=q[1]}
+    l.bb=[x0,z0,x1,z1];l.x=ax/l.pts.length;l.z=az/l.pts.length;l.r=Math.max(12,Math.sqrt((x1-x0)*(z1-z0))/2);
+    for(let k=0;k<NV;k++){const x=vX(k),z=vZ(k);if(x<x0-CELL||x>x1+CELL||z<z0-CELL||z>z1+CELL)continue;if(inPoly(x,z,l.pts)){HV[k]=Math.min(HV[k],l.level-.9);LMAX[k]=.03;SMAX[k]=.03}else if(LAND[k]){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);if(dx+dz<CELL*3)SMAX[k]=Math.min(1,SMAX[k]+.3)}}}
+  CL=0;for(const k of simIdx)CL+=LMAX[k];DPS=CL*1.8e-5;
+  // streams: wet sedge along their banks, drinkable water
+  for(const st of WORLD.streams){const P=st.map(q=>{const w=pxToWorld(q[0],q[1]);return[w.x,w.z]});for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));for(let t=0;t<n;t++)STREAMPTS.push([lerp(a[0],b[0],t/n),lerp(a[1],b[1],t/n)])}}
+  for(const q of STREAMPTS){const k=nearestV(q[0],q[1]);if(LAND[k])SMAX[k]=Math.min(1,SMAX[k]+.25)}
+  // wind: the hard winds come from the north. Lee slopes are sheltered; bare ridges are wind-scoured.
+  for(const k of landIdx){const i=k%GX,j=(k/GX)|0;let rise=0;
+    for(const d of[2,4,7])for(const s2 of[-1,0,1]){const jj=j-d,ii=i+Math.round(s2*d*.5);if(jj<0||ii<0||ii>=GX)continue;rise=Math.max(rise,(HM[jj*GX+ii]-HM[k])/(d*WORLD.cellM))}
+    let sum=0,n=0;for(let dj=-3;dj<=3;dj+=3)for(let di=-3;di<=3;di+=3){if(!dj&&!di)continue;const jj=clamp(j+dj,0,GY-1),ii=clamp(i+di,0,GX-1);sum+=Math.max(0,HM[jj*GX+ii]);n++}
+    SHELTER[k]=smooth(.03,.14,rise);EXPOSE[k]=smooth(4,35,HM[k]-sum/n)*.75+smooth(80,320,HM[k])*.25;WACC[k]=clamp(1+.9*EXPOSE[k]-.5*SHELTER[k],.4,1.9)}
+  {let ax=0,az=0;for(const k of landIdx){ax+=vX(k);az+=vZ(k)}ISLAND_C={x:ax/landIdx.length,z:az/landIdx.length}}
+  // level a pad for the station buildings
+  if(STATION){const w=pxToWorld(STATION.px,STATION.py),h0=HV[nearestV(w.x,w.z)];for(let k=0;k<NV;k++){const d=Math.hypot(vX(k)-w.x,vZ(k)-w.z);if(d<40&&LAND[k])HV[k]=lerp(h0,HV[k],smooth(22,40,d))}}
+  // named shelters and summer meadow, found from the real terrain
+  const picks=[],near=(x,z)=>{let b=null,bd=1e18;for(const p of PLACES){if(p.type==='water'||p.type==='shelter')continue;const w=pxToWorld(p.px,p.py),dd=(w.x-x)**2+(w.z-z)**2;if(dd<bd){bd=dd;b=p}}return b?b.name.replace(' (approximate site)',''):'the hills'};
+  const cand=[...simIdx].filter(k=>SHELTER[k]>.7&&SLOPE[k]<.45&&HM[k]<160&&HM[k]>6).sort((a,b)=>SHELTER[b]-SHELTER[a]);
+  for(const k of cand){if(picks.length>=5)break;if(picks.some(q=>Math.hypot(vX(q)-vX(k),vZ(q)-vZ(k))<700))continue;picks.push(k)}
+  picks.forEach((k,i)=>PLACES.push({id:'sh'+i,name:`Sheltered hollow near ${near(vX(k),vZ(k))}`,type:'shelter',px:(k%GX),py:((k/GX)|0),r:90,note:'out of the north wind'}));
+  {let best=-1,bv=0;for(const k of simIdx){const v=SMAX[k]*(SLOPE[k]<.3?1:0)*(HM[k]<40?1:0)*fbm(vX(k)/300,vZ(k)/300);if(v>bv){bv=v;best=k}}if(best>=0)PLACES.push({id:'meadow',name:'Sedge flats',type:'meadow',px:best%GX,py:(best/GX)|0,r:110,note:'rich summer grazing'})}
+  for(const p of PLACES){const w=pxToWorld(p.px,p.py);if((p.type==='cape'||p.type==='peak')&&!MAIN[nearestV(w.x,w.z)]){p.type='far';p.r=0;if(/Cape Hall/.test(p.name))p.note='the far tip of Hall Island, across the strait'}}
   for(const p of PLACES){const w=pxToWorld(p.px,p.py);p.x=w.x;p.z=w.z;if(p.type!=='far'&&!isLandAt(p.x,p.z)){let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-p.x,dz=vZ(k)-p.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.8){bd=dd;best=k}}p.x=vX(best);p.z=vZ(best)}}
 }
 
@@ -324,7 +346,7 @@ function buildTerrain(){
   colorAttr=new THREE.BufferAttribute(col,3);terrainGeo.setAttribute('color',colorAttr);terrainGeo.setIndex(new THREE.BufferAttribute(idx,1));terrainGeo.computeVertexNormals();
   terrainMesh=new THREE.Mesh(terrainGeo,new THREE.MeshLambertMaterial({vertexColors:true}));terrainMesh.receiveShadow=true;scene.add(terrainMesh);
   for(let k=0;k<NV;k++)if(!LAND[k]){const dp=clamp(-HV[k]/4,0,1);col[k*3]=lerp(.55,.18,dp);col[k*3+1]=lerp(.53,.26,dp);col[k*3+2]=lerp(.46,.3,dp)}
-  for(const l of LAKES){if(l.level==null)continue;l.mesh=new THREE.Mesh(new THREE.CircleGeometry(l.r,40).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x7d9c98,specular:0x9a9a88,shininess:30}));l.mesh.position.set(l.x,l.level,l.z);scene.add(l.mesh)}
+  for(const l of LAKES){if(l.level==null)continue;const sh=new THREE.Shape(l.pts.map(q=>new THREE.Vector2(q[0],-q[1])));l.mesh=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:0x7d9c98,specular:0x9a9a88,shininess:30,side:THREE.DoubleSide}));l.mesh.position.set(0,l.level,0);scene.add(l.mesh)}
 }
 
 /* ---------- watercolour storybook pass ---------- */
@@ -414,7 +436,7 @@ function recolor(){
     const sc=LMAX[k]*(1-L[k])*.75;r=lerp(r,.55,sc);g=lerp(g,.38,sc);bl=lerp(bl,.27,sc);
     const rock=smooth(.7,1.5,SLOPE[k]);r=lerp(r,.62,rock);g=lerp(g,.57,rock);bl=lerp(bl,.5,rock);
     const beach=1-smooth(.4,1.6,HV[k]);r=lerp(r,.78,beach);g=lerp(g,.7,beach);bl=lerp(bl,.55,beach);
-    let sn=snowS>.02?clamp(snowS*1.12+(HM[k]-60)/700,0,1):(t>=1&&t<2?0:clamp((HM[k]-380)/120,0,.6));sn*=1-.5*rock;
+    let sn=snowS>.02?clamp(snowS*1.12+(HM[k]-60)/700,0,1):(t>=1&&t<2?0:clamp((HM[k]-380)/120,0,.6));sn*=1-.5*rock;if(snowS>.02)sn=clamp(sn-.32*EXPOSE[k]*(1-sn*.3)+.12*SHELTER[k],0,1);
     r=lerp(r,.95,sn);g=lerp(g,.96,sn);bl=lerp(bl,.97,sn);
     const vv=1+v*(1-sn*.8);r*=vv;g*=vv;bl*=vv;
     if(senseAmt>.001){let sr,sgc,sb;if(LMAX[k]>.25){const h=L[k];sr=lerp(.46,1,h);sgc=lerp(.5,.86,h);sb=lerp(.6,.5,h)}else{sr=.62;sgc=.62;sb=.6}
@@ -471,7 +493,7 @@ function beginDeer(){for(const k in PART)cnt[k]=0}
 function endDeer(){for(const k in PART){const m=PART[k];m.count=cnt[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
 
 /* distant bands, sea ice, ground detail */
-let bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts;
+let flowers,bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts;
 function buildExtras(){
   const bg=mergeGeos([new THREE.SphereGeometry(1,8,6).scale(.31,.33,.72).translate(0,1,0),new THREE.SphereGeometry(1,6,5).scale(.13,.15,.28).translate(0,.5,1.02),new THREE.CylinderGeometry(.12,.12,.6,5).rotateX(.9).translate(0,.8,.75),...[[.17,.47],[-.17,.47],[.17,-.5],[-.17,-.5]].map(([x,z])=>new THREE.CylinderGeometry(.055,.045,.85,5).translate(x,.45,z))]);
   bands=new THREE.InstancedMesh(bg,new THREE.MeshLambertMaterial({color:0x6c6155}),320);bands.count=0;bands.frustumCulled=false;scene.add(bands);
@@ -480,6 +502,7 @@ function buildExtras(){
   ice.count=ice.userData.p.length;
   tufts=new THREE.InstancedMesh(new THREE.ConeGeometry(.13,.38,4).translate(0,.17,0),new THREE.MeshLambertMaterial({color:0x7a8f4a}),1600);
   lichens=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.24,0).scale(1,.38,1),new THREE.MeshLambertMaterial({color:0xd6d6a6}),1000);
+  flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.13,0),new THREE.MeshLambertMaterial({color:0xffffff}),900);{const w=new THREE.Color(1,1,1);for(let i=0;i<900;i++)flowers.setColorAt(i,w)}flowers.count=0;flowers.frustumCulled=false;scene.add(flowers);
   rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),new THREE.MeshLambertMaterial({color:0x8e8374}),200);
   for(const m of[tufts,lichens,rocks]){m.count=0;m.frustumCulled=false;m.receiveShadow=true;scene.add(m)}
   rocks.castShadow=true;
@@ -494,7 +517,7 @@ function buildSnow(){const n=3000,p=new Float32Array(n*3);for(let i=0;i<n;i++){p
 
 let detailAt={x:1e9,z:1e9},detailTimer=0;
 function rebuildDetail(cx,cz){
-  const R=46,cellS=2.3,sn=snowSeason(state.t),vis=1-sn*.85;let nt=0,nl=0,nr=0;
+  const R=46,cellS=2.3,sn=snowSeason(state.t),vis=1-sn*.85,bloom=state.t>.6&&state.t<2.15?smooth(.6,1,state.t)*(1-smooth(1.8,2.15,state.t)):0;let nt=0,nl=0,nr=0,nf=0;
   const i0=Math.floor((cx-R)/cellS),i1=Math.ceil((cx+R)/cellS),j0=Math.floor((cz-R)/cellS),j1=Math.ceil((cz+R)/cellS);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
     const h1=hash2(i*7+3,j*13+1),h2=hash2(i*5+11,j*3+7),h3=hash2(i+91,j*17+5);
@@ -504,15 +527,113 @@ function rebuildDetail(cx,cz){
     if(h3<.015+smooth(.6,1.4,sl)*.28){if(nr<200){const s=.3+h1*1.1;local(px,y+.1*s,pz,s,s*.7,s*1.1,h2,h3*6,h1);rocks.setMatrixAt(nr++,_t)}continue}
     if(vis<.08)continue;
     if(h3<.03+LMAX[k]*L[k]*.6*(sl<1?1:.2)){if(nl<1000){const s=(.6+h2*.9)*vis;local(px,y,pz,s,s,s,0,h1*6,0);lichens.setMatrixAt(nl++,_t)}}
+    else if(bloom>.05&&h3>.9&&hash2(i*3+1,j*11+2)<bloom*.75&&nf<900){const fc=FLOWER[(hash2(i,j*7)*FLOWER.length)|0];local(px,y+.12,pz,1,1,1,0,0,0);flowers.setMatrixAt(nf,_t);flowers.setColorAt(nf++,fc)}
     else if(h3<.25+SMAX[k]*S[k]*.65){if(nt<1600){const s=(.6+h1*.9)*vis;local(px,y,pz,s,s*(.7+h2*.8),s,(h2-.5)*.4,h1*6,0);tufts.setMatrixAt(nt++,_t)}}
   }
-  tufts.count=nt;lichens.count=nl;rocks.count=nr;for(const m of[tufts,lichens,rocks])m.instanceMatrix.needsUpdate=true;detailAt={x:cx,z:cz};
+  tufts.count=nt;lichens.count=nl;rocks.count=nr;flowers.count=nf;if(flowers.instanceColor)flowers.instanceColor.needsUpdate=true;for(const m of[tufts,lichens,rocks,flowers])m.instanceMatrix.needsUpdate=true;detailAt={x:cx,z:cz};
 }
 function placeBands(){
   const N=popTotal(),n=clamp(Math.round((N-45)/20),0,320);let c=0;
-  for(let g=0;c<n&&g<400;g++){let k=landIdx[(Math.random()*landIdx.length)|0];if(SLOPE[k]>.7)continue;const cx=vX(k),cz=vZ(k);if(Math.hypot(cx-player.x,cz-player.z)<140)continue;
+  for(let g=0;c<n&&g<400;g++){let k=simIdx[(Math.random()*simIdx.length)|0];if(SLOPE[k]>.7)continue;const cx=vX(k),cz=vZ(k);if(Math.hypot(cx-player.x,cz-player.z)<140)continue;
     const sz=3+((Math.random()*7)|0);for(let m=0;m<sz&&c<n;m++){const x=cx+(Math.random()-.5)*26,z=cz+(Math.random()-.5)*26,y=heightAt(x,z);if(y<.4)continue;local(x,y,z,.95,.95,.95,0,Math.random()*6.28,0);bands.setMatrixAt(c++,_t)}}
   bands.count=c;bands.instanceMatrix.needsUpdate=true;
+}
+
+
+/* ================= real-world scenery: streams, LORAN station, wildlife ================= */
+// Summer tundra flowers on St. Matthew are purples, pinks and blues (with a few yellows).
+const FLOWER=[0x9b7bc4,0xc58ab8,0x7a96d0,0xb46aa8,0xd8c25a,0x8d7fd6].map(h=>new THREE.Color(h));
+function buildStreams(){const mat=new THREE.MeshBasicMaterial({color:0x86a9ac,transparent:true,opacity:.85,depthWrite:false});
+  for(const st of WORLD.streams){const P=st.map(q=>{const w=pxToWorld(q[0],q[1]);return[w.x,w.z]});const pos=[],idx=[];let n=0;
+    for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],L2=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L2/4)),nx=-(b[1]-a[1])/L2,nz=(b[0]-a[0])/L2;
+      for(let t=0;t<=m;t++){if(i>0&&t===0)continue;const x=lerp(a[0],b[0],t/m),z=lerp(a[1],b[1],t/m),w=.7+.5*(i/P.length),y=Math.max(heightAt(x,z),.05)+.12;pos.push(x+nx*w,y,z+nz*w,x-nx*w,y,z-nz*w);if(n>0)idx.push(2*n-2,2*n-1,2*n,2*n-1,2*n+1,2*n);n++}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);const m2=new THREE.Mesh(g,mat);m2.renderOrder=1;scene.add(m2);streamMeshes.push(m2)}}
+let streamMeshes=[];
+// ---- LORAN station (1944-46): Quonset huts, radio tower, fuel drums. Abandoned after September 1946. ----
+const station={};
+function buildStation(){if(!STATION)return;const w=pxToWorld(STATION.px,STATION.py),y0=heightAt(w.x,w.z);const g=new THREE.Group();g.position.set(w.x,y0,w.z);
+  // face the huts along the shore: find the sea direction
+  let sx=0,sz=0;for(let a=0;a<16;a++){const an=a/16*6.283;if(heightAt(w.x+Math.cos(an)*120,w.z+Math.sin(an)*120)<0){sx+=Math.cos(an);sz+=Math.sin(an)}}g.rotation.y=Math.atan2(sx,sz);
+  station.hutMat=new THREE.MeshLambertMaterial({color:0x8e938c});station.huts=[];
+  for(let i=0;i<4;i++){const h=new THREE.Mesh(new THREE.CylinderGeometry(3,3,10,18,1,false).rotateZ(Math.PI/2),station.hutMat);h.position.set(-14+i*9.5,0,-10-(i%2)*3);h.rotation.y=Math.PI/2;h.castShadow=true;g.add(h);station.huts.push(h)}
+  const legM=new THREE.MeshLambertMaterial({color:0x4d4842}),tw=new THREE.Group(),Ht=44;
+  for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])tw.add(Object.assign(new THREE.Mesh(cylBetween(new THREE.Vector3(a*2.4,0,b*2.4),new THREE.Vector3(a*.5,Ht,b*.5),.14,.1),legM),{castShadow:true}));
+  for(let i=1;i<8;i++){const y=i*Ht/8,r=lerp(2.4,.5,y/Ht);for(const[a,b,c,d]of[[1,1,1,-1],[1,-1,-1,-1],[-1,-1,-1,1],[-1,1,1,1]])tw.add(new THREE.Mesh(cylBetween(new THREE.Vector3(a*r,y,b*r),new THREE.Vector3(c*r,y,d*r),.06,.06),legM))}
+  tw.position.set(18,0,6);g.add(tw);station.tower=tw;
+  const drumG=new THREE.CylinderGeometry(.35,.35,.9,8),drumM=new THREE.MeshLambertMaterial({color:0x6d5a3a});station.drums=[];
+  for(let i=0;i<14;i++){const d=new THREE.Mesh(drumG,drumM);d.position.set(-4+(i%5)*.8,.45,8+Math.floor(i/5)*.8);g.add(d);station.drums.push(d)}
+  const figM=new THREE.MeshLambertMaterial({color:0x2f3a4a});station.people=[];
+  for(let i=0;i<3;i++){const f=new THREE.Group();f.add(new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,1.4,8).translate(0,.7,0),figM));f.add(new THREE.Mesh(new THREE.SphereGeometry(.24,8,6).translate(0,1.62,0),new THREE.MeshLambertMaterial({color:0xc9a184})));f.position.set(-6+i*5,0,-3+i);g.add(f);station.people.push(f)}
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,8,6).translate(0,4,0),legM);pole.position.set(6,0,-2);g.add(pole);
+  station.flag=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.1).translate(.9,7.3,0),new THREE.MeshLambertMaterial({color:0x8b3a3a,side:THREE.DoubleSide}));station.flag.position.copy(pole.position);g.add(station.flag);
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(30*3),3));station.smoke=new THREE.Points(sg,new THREE.PointsMaterial({color:0xd8d4cc,size:2.2,map:dotTex,transparent:true,opacity:.55,depthWrite:false}));station.smoke.frustumCulled=false;g.add(station.smoke);station.smokeP=[...Array(30)].map(()=>[Math.random()*8,Math.random()]);
+  scene.add(g);station.g=g;station.mode='';
+}
+function stationStaffed(){return state&&(state.year<1946||(state.year===1946&&state.t<2.45))}
+function updateStation(dt){if(!station.g||!state)return;const staffed=stationStaffed(),mode=staffed?'staffed':'ruin';
+  if(mode!==station.mode){station.mode=mode;station.people.forEach(f=>f.visible=staffed);station.flag.visible=staffed;station.smoke.visible=staffed;
+    station.hutMat.color.setHex(staffed?0x8e938c:0x8a6448);station.huts[2].scale.set(1,staffed?1:.45,1);station.tower.rotation.z=staffed?0:.09;
+    station.drums.forEach((d,i)=>{if(staffed){d.position.set(-4+(i%5)*.8,.45,8+Math.floor(i/5)*.8);d.rotation.set(0,0,0)}else{d.position.set(-6+hash2(i,3)*14,.35,4+hash2(i,9)*12);d.rotation.set(hash2(i,1)>.5?Math.PI/2:0,hash2(i,5)*6,0)}})}
+  if(staffed&&station.smoke.visible){const a=station.smoke.geometry.attributes.position.array;station.smokeP.forEach((q,i)=>{q[1]+=dt*.12;if(q[1]>1)q[1]-=1;a[i*3]=-14+Math.sin(q[1]*6+i)*.8+q[1]*4;a[i*3+1]=3.5+q[1]*14;a[i*3+2]=-10});station.smoke.geometry.attributes.position.needsUpdate=true}
+  if(!staffed&&!state.stationClosedShown&&state.year===1946){state.stationClosedShown=true;toast('The Coast Guard crew has packed up and left the island. The station stands empty now.','memory')}
+}
+// ---- wildlife (scenery only; none of these harm reindeer) ----
+const wild={foxes:[],voles:[],colonies:[],haul:[]};
+function birdTex(white){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.strokeStyle=white?'#f4f1ea':'#3b3a38';g.lineWidth=white?4:3.2;g.lineCap='round';g.beginPath();g.moveTo(3,13);g.quadraticCurveTo(10,7,16,15);g.quadraticCurveTo(22,7,29,13);g.stroke();if(white){g.strokeStyle='#2f2d2a';g.lineWidth=2.2;g.beginPath();g.moveTo(3,13);g.lineTo(6,11);g.moveTo(29,13);g.lineTo(26,11);g.stroke()}return new THREE.CanvasTexture(c)}
+function coastCells(test,count,spacing){const out=[];const ks=[...landIdx].filter(k=>{const i=k%GX,j=(k/GX)|0;let sea=false;for(let dj=-2;dj<=2&&!sea;dj++)for(let di=-2;di<=2;di++){const u=clamp(j+dj,0,GY-1),v=clamp(i+di,0,GX-1);if(!LAND[u*GX+v]){sea=true;break}}return sea&&test(k)});
+  ks.sort((a,b)=>hash2(a,7)-hash2(b,7));for(const k of ks){if(out.length>=count)break;if(out.some(q=>Math.hypot(vX(q)-vX(k),vZ(q)-vZ(k))<spacing))continue;out.push(k)}return out}
+function buildWildlife(){
+  // fox
+  const fg=mergeGeos([new THREE.SphereGeometry(1,10,8).scale(.2,.19,.42).translate(0,.5,0),new THREE.SphereGeometry(1,8,6).scale(.14,.13,.17).translate(0,.62,.42),new THREE.ConeGeometry(.06,.2,6).rotateX(Math.PI/2).translate(0,.58,.62),
+    new THREE.ConeGeometry(.05,.13,5).translate(.07,.79,.42),new THREE.ConeGeometry(.05,.13,5).translate(-.07,.79,.42),new THREE.SphereGeometry(1,8,6).scale(.12,.12,.38).rotateX(-.5).translate(0,.5,-.62),
+    ...[[.1,.25],[-.1,.25],[.1,-.25],[-.1,-.25]].map(([x,z])=>new THREE.CylinderGeometry(.04,.035,.42,5).translate(x,.21,z))]);
+  wild.foxMat=new THREE.MeshLambertMaterial({color:0x8a7766});
+  for(let i=0;i<5;i++){const m=new THREE.Mesh(fg,wild.foxMat);m.castShadow=true;scene.add(m);wild.foxes.push({m,x:0,z:0,tx:0,tz:0,yaw:0,sp:0,ph:Math.random()*6,t:0,placed:false})}
+  // voles
+  const vg=new THREE.SphereGeometry(1,8,6).scale(.07,.06,.12),vm=new THREE.MeshLambertMaterial({color:0x6b5440});
+  for(let i=0;i<4;i++){const m=new THREE.Mesh(vg,vm);m.visible=false;scene.add(m);wild.voles.push({m,t:0})}
+  // seabird colonies: mapped Hall Island cliffs, named seabird headlands, and other high sea cliffs
+  const cs=[];for(const c of WORLD.cliffs.filter((_,i)=>i%4===0))cs.push(pxToWorld(c[0],c[1]));
+  for(const p of PLACES)if(/Kittiwake|Lunda|Cape Upright|Glory of Russia|Peak Point/.test(p.name))cs.push({x:p.x,z:p.z});
+  for(const k of coastCells(k=>HM[k]>70&&SLOPE[k]>.45,8,900))cs.push({x:vX(k),z:vZ(k)});
+  const per=45,n=cs.length*per,bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  wild.birds=new THREE.Points(bg,new THREE.PointsMaterial({size:2.2,map:birdTex(false),transparent:true,alphaTest:.15,depthWrite:false}));wild.birds.frustumCulled=false;scene.add(wild.birds);
+  cs.forEach((c,ci)=>{const y=Math.max(heightAt(c.x,c.z),2);let sx=0,sz=0;for(let a=0;a<12;a++){const an=a/12*6.283;if(heightAt(c.x+Math.cos(an)*60,c.z+Math.sin(an)*60)<0){sx+=Math.cos(an);sz+=Math.sin(an)}}const l=Math.hypot(sx,sz)||1;
+    wild.colonies.push({x:c.x+sx/l*30,z:c.z+sz/l*30,y,birds:[...Array(per)].map((_,i)=>({r:12+hash2(ci,i)*55,a:hash2(i,ci)*6.28,sp:(.25+hash2(ci+3,i)*.5)*(hash2(i,ci+9)>.5?1:-1),h:y*.6+4+hash2(i+5,ci)*28,e:.4+hash2(ci,i+2)*.5}))})});
+  // McKay's buntings (white songbirds) near the player in spring and summer
+  const bb=new THREE.BufferGeometry();bb.setAttribute('position',new THREE.BufferAttribute(new Float32Array(8*3),3));
+  wild.bunt=new THREE.Points(bb,new THREE.PointsMaterial({size:.9,map:birdTex(true),transparent:true,alphaTest:.15,depthWrite:false}));wild.bunt.frustumCulled=false;scene.add(wild.bunt);wild.buntP=[...Array(8)].map((_,i)=>({a:i*.8,r:8+i*1.5,h:0,hop:Math.random()*3}));
+  // seals and walrus haul-outs on low, gentle shores (Bull Seal Point included)
+  const sealG=mergeGeos([new THREE.SphereGeometry(1,10,8).scale(.32,.26,.95).translate(0,.24,0),new THREE.SphereGeometry(1,8,6).scale(.17,.16,.2).translate(0,.36,.9)]);
+  const walG=mergeGeos([new THREE.SphereGeometry(1,10,8).scale(.62,.5,1.4).translate(0,.45,0),new THREE.SphereGeometry(1,8,6).scale(.3,.28,.3).translate(0,.62,1.35),new THREE.ConeGeometry(.04,.36,5).rotateX(Math.PI).translate(.1,.36,1.55),new THREE.ConeGeometry(.04,.36,5).rotateX(Math.PI).translate(-.1,.36,1.55)]);
+  const ks=coastCells(k=>HM[k]<9&&SLOPE[k]<.3,6,800);const bsp=PLACES.find(p=>/Bull Seal/.test(p.name));if(bsp)ks.unshift(nearestV(bsp.x,bsp.z));
+  wild.seals=new THREE.InstancedMesh(sealG,new THREE.MeshLambertMaterial({color:0x7d7a74}),ks.length*9);wild.walrus=new THREE.InstancedMesh(walG,new THREE.MeshLambertMaterial({color:0x8a6650}),ks.length*7);
+  for(const m of[wild.seals,wild.walrus]){m.frustumCulled=false;m.castShadow=true;scene.add(m)}
+  let si=0,wi=0;ks.forEach((k,h)=>{const x0=vX(k),z0=vZ(k);for(let i=0;i<9;i++){const x=x0+(hash2(h,i)-.5)*22,z=z0+(hash2(i,h)-.5)*22,y=Math.max(heightAt(x,z),.1);local(x,y,z,1,1,1,0,hash2(h+1,i)*6.28,0);wild.seals.setMatrixAt(si++,_t)}
+    for(let i=0;i<7;i++){const x=x0+(hash2(h,i+20)-.5)*24,z=z0+(hash2(i+20,h)-.5)*24,y=Math.max(heightAt(x,z),.1);local(x,y,z,1,1,1,0,hash2(h+2,i)*6.28,0);wild.walrus.setMatrixAt(wi++,_t)}});
+  wild.seals.count=si;wild.walrus.count=wi;wild.haul=ks.map(k=>({x:vX(k),z:vZ(k)}));
+}
+function landNear(x,z,rmin,rmax){for(let t=0;t<30;t++){const a=Math.random()*6.283,r=rmin+Math.random()*(rmax-rmin),px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,k=nearestV(px,pz);if(LAND[k]&&heightAt(px,pz)>.5&&SLOPE[k]<.9&&!lakeAt(px,pz))return{x:px,z:pz}}return null}
+function updateWildlife(dt){if(!state||!player)return;const t=state.t,now=performance.now()/1000,winterCoat=t>2.75||t<.45;
+  wild.foxMat.color.setHex(winterCoat?0xeeebe4:0x8a7766);
+  for(const f of wild.foxes){const d=Math.hypot(f.x-player.x,f.z-player.z);
+    if(!f.placed||d>800){const q=landNear(player.x,player.z,220,520);if(q){f.x=q.x;f.z=q.z;f.tx=q.x;f.tz=q.z;f.placed=true}else{f.m.visible=false;continue}}
+    f.m.visible=true;f.t-=dt;let run=false;
+    if(d<16){const ax=f.x-player.x,az=f.z-player.z,l=Math.hypot(ax,az)||1;f.tx=f.x+ax/l*40;f.tz=f.z+az/l*40;run=true}
+    else if(f.t<0||Math.hypot(f.tx-f.x,f.tz-f.z)<2){f.t=3+Math.random()*6;const q=landNear(f.x,f.z,10,60);if(q){f.tx=q.x;f.tz=q.z}}
+    const dx=f.tx-f.x,dz=f.tz-f.z,l=Math.hypot(dx,dz);const sp=l<2?0:run?9:(f.t>2?3.2:0);if(sp>0){const nx=f.x+dx/l*sp*dt,nz=f.z+dz/l*sp*dt;if(heightAt(nx,nz)>.4&&!lakeAt(nx,nz)){f.x=nx;f.z=nz}else f.t=0;f.yaw=Math.atan2(dx,dz)}
+    f.ph+=dt*sp*2.2;const y=heightAt(f.x,f.z);f.m.position.set(f.x,y+Math.abs(Math.sin(f.ph))*.06*(sp>0?1:0),f.z);f.m.rotation.y=f.yaw}
+  // voles dart between lichen tunnels when there is no deep snow
+  const volesOn=t>.35&&t<2.85;for(const v of wild.voles){v.t-=dt;if(v.t<0){v.m.visible=false;if(volesOn&&Math.random()<dt*.35){const q=landNear(player.x,player.z,4,12);if(q){v.x=q.x;v.z=q.z;v.a=Math.random()*6.28;v.t=1.4;v.m.visible=true}}}
+    else{v.x+=Math.sin(v.a)*dt*3.5;v.z+=Math.cos(v.a)*dt*3.5;v.m.position.set(v.x,heightAt(v.x,v.z)+.05,v.z);v.m.rotation.y=v.a}}
+  // seabirds: on the cliffs from spring to early autumn
+  const birdsOn=t>.35&&t<2.45,bp=wild.birds.geometry.attributes.position.array;let bi=0;wild.birds.visible=birdsOn;
+  if(birdsOn)for(const c of wild.colonies){const near=Math.hypot(c.x-player.x,c.z-player.z)<1500;for(const b of c.birds){if(near){b.a+=dt*b.sp*(30/(b.r+20));const yy=b.h+Math.sin(now*b.e+b.a)*3;bp[bi*3]=c.x+Math.cos(b.a)*b.r;bp[bi*3+1]=yy;bp[bi*3+2]=c.z+Math.sin(b.a)*b.r*.7}else{bp[bi*3+1]=-999}bi++}}
+  if(birdsOn)wild.birds.geometry.attributes.position.needsUpdate=true;
+  // McKay's buntings
+  const bOn=t>.25&&t<1.9;wild.bunt.visible=bOn;if(bOn){const a=wild.bunt.geometry.attributes.position.array;wild.buntP.forEach((b,i)=>{b.a+=dt*.25*(i%2?1:-1);b.hop+=dt;const fly=Math.max(0,Math.sin(b.hop*.9+i))**3;const x=player.x+Math.cos(b.a)*b.r,z=player.z+Math.sin(b.a)*b.r;a[i*3]=x;a[i*3+1]=heightAt(x,z)+.25+fly*4;a[i*3+2]=z});wild.bunt.geometry.attributes.position.needsUpdate=true}
+  // seals rest ashore in summer and autumn; walrus come with the ice in winter and spring
+  wild.seals.visible=t>.7&&t<2.8;wild.walrus.visible=t<.75||t>2.6;
 }
 
 /* ================= audio ================= */
@@ -538,14 +659,14 @@ const HIST={1944:29,1957:1350,1963:6000,1966:42};
 const NAMES=['Willow','Sedge','Tern','Crowberry','Fern','Lark','Kittiwake','Saxifrage','Aster','Heather','Wren','Bramble','Cotton','Juniper'];
 let state=null,player=null,npcs=[],paused=true,mapDirty=true;
 function popTotal(){const p=state.pop;return p.Af+p.Am+p.Yf+p.Ym+p.Cf+p.Cm}
-function lichenPct(){let s=0;for(const k of landIdx)s+=LMAX[k]*L[k];return s/CL*100}
+function lichenPct(){let s=0;for(const k of simIdx)s+=LMAX[k]*L[k];return s/CL*100}
 function ageYears(){return state.year-state.birthYear+state.t/4}
 
 function newGame(name){
   for(const k of landIdx){L[k]=1;S[k]=.2;TRAIL[k]=0}MEM.fill(0);senseToggle=false;
   state={year:1945,t:0,winterType:'normal',autumnChoice:0,pop:{Af:24,Am:5,Yf:0,Ym:0,Cf:0,Cm:0},cond:.85,gen:1,name:name||'Willow',birthYear:1945,
     history:[],routes:[],route:[],choices:[0,0,0],cls:CLS?{...CLS}:null,restocked:0,discovered:{},lastN:0,lastLichen:100,births:0,storm:{level:0,next:0,dur:0,on:false,exposed:0,total:0,warned:false},nameIdx:1,myCalf:false,balanceYears:0,ended:false,lastNut:1};
-  const st=pxToWorld(342,522);let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-st.x,dz=vZ(k)-st.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.35&&!lakeAt(vX(k),vZ(k))){bd=dd;best=k}}
+  const st=STATION?(()=>{const w=pxToWorld(STATION.px,STATION.py);return{x:w.x+30,z:w.z-40}})():ISLAND_C;let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-st.x,dz=vZ(k)-st.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.35&&!lakeAt(vX(k),vZ(k))){bd=dd;best=k}}
   player=mkDeer(vX(best),vZ(best),'calf');player.yaw=2.2;player.energy=.9;player.target=null;
   springBirths(true);
   npcs=[];syncHerd(true);placeBands();
@@ -586,14 +707,14 @@ const TMP=new Float32Array(NV);
 function blurTrail(r){const a=TRAIL,b=TMP;for(let pass=0;pass<2;pass++){for(let j=0;j<GY;j++){let s=0;const row=j*GX;for(let i=-r;i<=r;i++)s+=a[row+clamp(i,0,GX-1)];for(let i=0;i<GX;i++){b[row+i]=s;s+=a[row+clamp(i+r+1,0,GX-1)]-a[row+clamp(i-r,0,GX-1)]}}for(let i=0;i<GX;i++){let s=0;for(let j=-r;j<=r;j++)s+=b[clamp(j,0,GY-1)*GX+i];for(let j=0;j<GY;j++){a[j*GX+i]=s;s+=b[clamp(j+r+1,0,GY-1)*GX+i]-b[clamp(j-r,0,GY-1)*GX+i]}}}return a}
 function grazeSeason(se){
   const N=popTotal();if(N<=0)return 1;
-  let tsum=0;for(const k of landIdx)tsum+=TRAIL[k];if(tsum<=0)TRAIL[nearestV(player.x,player.z)]=1;
-  const W=blurTrail(Math.round(6+Math.sqrt(N)*.15));let wsum=0;for(const k of landIdx)wsum+=W[k];
+  let tsum=0;for(const k of simIdx)tsum+=TRAIL[k];if(tsum<=0)TRAIL[nearestV(player.x,player.z)]=1;
+  const W=blurTrail(Math.round(6+Math.sqrt(N)*.15));let wsum=0;for(const k of simIdx)wsum+=W[k];
   let spill=N/(N+400);if(se===2)spill=clamp(spill+AUTUMN[state.autumnChoice].spill,0,1);
-  const U=1/landIdx.length,demand=N*DPS,sf=SF[se],lf=se===3?WINTERS[state.winterType].access:LF[se];
+  const U=1/simIdx.length,demand=N*DPS,sf=SF[se],lf=se===3?WINTERS[state.winterType].access:LF[se];
   let t1=0,unmet=0;
-  for(const k of landIdx){const D=demand*((1-spill)*W[k]/wsum+spill*U);const fs=sf*S[k]*SMAX[k],fl=lf*L[k]*LMAX[k],F=fs+fl;if(F<=1e-9){unmet+=D;continue}const I=Math.min(D,F),r=I/F;S[k]-=r*sf*S[k];L[k]=Math.max(0,L[k]-r*lf*L[k]*1.15);t1+=I;unmet+=D-I}
-  let R=0;for(const k of landIdx)R+=sf*S[k]*SMAX[k]+lf*L[k]*LMAX[k];
-  const I2=Math.min(unmet,R*.6),r2=R>0?I2/R:0;if(r2>0)for(const k of landIdx){S[k]-=r2*sf*S[k];L[k]=Math.max(0,L[k]-r2*lf*L[k]*1.15)}
+  for(const k of simIdx){const D=demand*((1-spill)*W[k]/wsum+spill*U);const wa=se===3?WACC[k]:1,fs=sf*S[k]*SMAX[k],fl=lf*wa*L[k]*LMAX[k],F=fs+fl;if(F<=1e-9){unmet+=D;continue}const I=Math.min(D,F),r=I/F;S[k]-=r*sf*S[k];L[k]=Math.max(0,L[k]-r*lf*wa*L[k]*1.15);t1+=I;unmet+=D-I}
+  let R=0;for(const k of simIdx)R+=sf*S[k]*SMAX[k]+lf*(se===3?WACC[k]:1)*L[k]*LMAX[k];
+  const I2=Math.min(unmet,R*.6),r2=R>0?I2/R:0;if(r2>0)for(const k of simIdx){S[k]-=r2*sf*S[k];L[k]=Math.max(0,L[k]-r2*lf*L[k]*1.15)}
   TRAIL.fill(0);
   return clamp((t1+.7*I2)/demand,0,1);
 }
@@ -683,7 +804,7 @@ function toast(msg,cls){const el=document.createElement('div');el.className='toa
 /* ================= actions ================= */
 let callT=0;
 function compass(dx,dz){const a=Math.atan2(dx,-dz);const n=['north','northeast','east','southeast','south','southwest','west','northwest'];return n[((Math.round(a/(Math.PI/4))%8)+8)%8]}
-function foodAt(k,se){const lf=se===3?WINTERS[state.winterType].access:LF[se];return SF[se]*S[k]*SMAX[k]+lf*L[k]*LMAX[k]*(se===3?2.5:1)}
+function foodAt(k,se){const lf=se===3?WINTERS[state.winterType].access:LF[se];return SF[se]*S[k]*SMAX[k]+lf*L[k]*LMAX[k]*(se===3?2.5*WACC[k]:1)}
 function refreshFoodPts(){const se=Math.floor(state.t)%4;
   const pos=sniffPts.geometry.attributes.position.array,col=sniffPts.geometry.attributes.color.array;let n=0;
   for(let i=0;i<600;i++){const a=Math.random()*6.28,r=4+Math.sqrt(Math.random())*60,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r,y=heightAt(x,z);if(y<.3)continue;const k=nearestV(x,z),q=clamp(foodAt(k,se)/(se===3?.35:.6),0,1);
@@ -731,6 +852,8 @@ function weatherText(){const se=Math.floor(state.t)%4,st=state.storm;
   if(se===3&&st.brewing>0)return st.brewing>.6?'A storm is almost here, rolling in from the north.':'A storm is building far to the north. There is time to find shelter.';
   if(se===2&&state.t>2.25&&state.nextWinter)return{normal:'The coming winter feels ordinary.',deep:'The air smells of heavy snow. A deep winter is coming.',icing:'Rain on cold ground. Ice is coming this winter.'}[state.nextWinter];
   if(se===3)return`${WINTERS[state.winterType].label}. No storm close.`;
+  if(seaFogAmt(state.t)>.3)return'Thick sea fog has rolled in from the Bering Sea. Listen for the herd.';
+  if(se===3){const k=nearestV(player.x,player.z);return EXPOSE[k]>.45?'The wind has scoured this ridge; the snow is thin and lichen is easy to reach.':SHELTER[k]>.45?'Deep snow has drifted into this sheltered hollow.':'Calm. No hard weather coming.'}
   return['Mild air. The snow is melting away.','Warm and calm. No hard weather coming.','Cooling days. Winter is still a way off.'][se]}
 function memoryText(){const k=nearestV(player.x,player.z),m=MEM[k];let t=m>.5?'You know this ground well.':m>.15?'This ground feels faintly familiar.':'New ground. Nothing here is familiar yet.';
   if(LMAX[k]<.25)t+=' Little lichen grows here.';else t+=L[k]>.7?' The lichen here is thick.':L[k]>.4?' The lichen here is thinning.':' The lichen here is torn and eaten down.';return t}
@@ -804,7 +927,7 @@ function updatePlayer(dt){
   let drain=.0022+(player.speed>6?.011:player.speed>.5?.0035:0);drain*=(pa<1?1.15:1)*(se===3?1.6:se===2?1.15:1)*(1+storm*(shel?.3:2.2));
   let gain=0,act='Graze';
   const mom=npcs.find(n=>n.role==='mother');const nearMom=mom&&pa<1&&Math.hypot(mom.x-player.x,mom.z-player.z)<5;
-  const lake=lakeAt(player.x,player.z);const nearWater=lake&&heightAt(player.x,player.z)<lake.level+.9;
+  const lake=lakeAt(player.x,player.z);const nearWater=(lake&&heightAt(player.x,player.z)<lake.level+.9)||nearStream(player.x,player.z,4);
   if(nearMom)act='Nurse';else if(nearWater)act='Drink';
   if(grazing){const k=nearestV(player.x,player.z);if(act==='Nurse')gain=.06;else if(act==='Drink')gain=.025;else{gain=foodAt(k,se)*.16;S[k]=Math.max(0,S[k]-.004*dt*10);L[k]=Math.max(0,L[k]-.0006*dt*10*(se===3?1:.3))}}
   player.energy=clamp(player.energy-drain*dt+gain*dt,0,1);
@@ -816,7 +939,7 @@ function updatePlayer(dt){
   if(mom&&pa<1){motherRing.visible=true;motherRing.position.set(mom.x,heightAt(mom.x,mom.z)+.06,mom.z);motherRing.scale.setScalar(mom.s)}else motherRing.visible=false;
   if(marker.visible){marker.material.opacity=.55+Math.sin(performance.now()/250)*.25}
 }
-function sheltered(){return PLACES.some(p=>p.type==='shelter'&&Math.hypot(p.x-player.x,p.z-player.z)<p.r)}
+function sheltered(){return SHELTER[nearestV(player.x,player.z)]>.45}
 function updateNPCs(dt){
   const N=npcs.length,calling=callT>0;nearCount=0;
   for(let i=0;i<N;i++){const d=npcs[i];d.retarget-=dt;if(d.retarget<0){d.retarget=8+Math.random()*14;if(!d.role){d.offA+=(Math.random()-.5)*1.2;}d.look=(Math.random()-.5)*.8}
@@ -851,7 +974,7 @@ function updateWeather(dt){
 }
 function updateDiscoveries(){
   for(const p of PLACES){if(state.discovered[p.id])continue;let hit=false;
-    if(p.type==='far'){const d=Math.hypot(p.x-player.x,p.z-player.z);hit=d<1100&&player.z<pxToWorld(0,360).z}
+    if(p.type==='far'){hit=Math.hypot(p.x-player.x,p.z-player.z)<1300}
     else hit=Math.hypot(p.x-player.x,p.z-player.z)<p.r;
     if(hit){state.discovered[p.id]=state.gen;chime();toast(p.type==='far'?`You see ${p.name} — ${p.note}.`:`Remembered: ${p.name} — ${p.note}.`,'memory');mapDirty=true}}
 }
@@ -860,7 +983,7 @@ function updateDiscoveries(){
 const _tgt=new THREE.Vector3(),_cp=new THREE.Vector3(),_col=new THREE.Color();
 let titleOrbit=0;
 function updateCamera(dt){
-  if(!state||($('hud').hidden)){titleOrbit+=dt*(settings.reduced?.01:.03);const r=2600;camera.position.set(Math.cos(titleOrbit)*r,1100,Math.sin(titleOrbit)*r+300);camera.lookAt(0,0,250);return}
+  if(!state||($('hud').hidden)){titleOrbit+=dt*(settings.reduced?.01:.03);const r=2600;camera.position.set(ISLAND_C.x+Math.cos(titleOrbit)*r,1250,ISLAND_C.z+Math.sin(titleOrbit)*r);camera.lookAt(ISLAND_C.x,0,ISLAND_C.z);return}
   const now=performance.now()/1000;
   if(settings.autoCam&&player.speed>1&&now-cam.lastDrag>2){let want=player.yaw+Math.PI,df=Math.atan2(Math.sin(want-cam.yaw),Math.cos(want-cam.yaw));cam.yaw+=df*Math.min(1,dt*.9)}
   _tgt.set(player.x,player.y+1.1*player.s+.4,player.z);
@@ -868,17 +991,19 @@ function updateCamera(dt){
   const gh=Math.max(heightAt(_cp.x,_cp.z),0)+.9;if(_cp.y<gh)_cp.y=gh;
   camera.position.lerp(_cp,Math.min(1,dt*10));camera.lookAt(_tgt);
 }
+function seaFogAmt(t){if(!state||t<.7||t>2.3)return 0;return smooth(.55,.75,vnoise(t*9,state.year*3.7))*smooth(.7,.95,t)*(1-smooth(2.05,2.3,t))}
 function updateLook(dt){
   const t=state?state.t:1.3,storm=state?state.storm.level:0;
   blendC(LOOK.top,t,skyMat.uniforms.top.value);blendC(LOOK.hor,t,skyMat.uniforms.hor.value);
   const grey=_col.set(0x9aa3a8);skyMat.uniforms.top.value.lerp(grey,storm*.8);skyMat.uniforms.hor.value.lerp(grey,storm*.7);
   scene.fog.color.copy(skyMat.uniforms.hor.value);
-  const winterHaze=(snowSeason(t)>.5?.75:1)*(1+senseAmt*.9);scene.fog.near=state&&!$('hud').hidden?lerp(140,18,storm):2000;scene.fog.far=state&&!$('hud').hidden?lerp(1900*winterHaze,120,storm):9000;
+  const seaFog=seaFogAmt(t),winterHaze=(snowSeason(t)>.5?.75:1)*(1+senseAmt*.9)*(1-.72*seaFog);scene.fog.near=state&&!$('hud').hidden?lerp(140,18,storm):2000;scene.fog.far=state&&!$('hud').hidden?lerp(1900*winterHaze,120,storm):9000;
   blendC(LOOK.sunC,t,sun.color);sun.intensity=blendN(LOOK.sunI,t)*(1-storm*.6);const el=blendN(LOOK.elev,t);
   blendC(LOOK.hemiS,t,hemi.color);blendC(LOOK.hemiG,t,hemi.groundColor);blendC(LOOK.seaC,t,sea.material.color);
   const c=state&&player?player:{x:0,y:0,z:0};const sd=new THREE.Vector3(Math.cos(.8)*Math.cos(el),Math.sin(el),Math.sin(.8)*Math.cos(el));
   sun.position.set(c.x+sd.x*150,c.y+sd.y*150,c.z+sd.z*150);sun.target.position.set(c.x,c.y,c.z);
   const ia=iceAmount(t);const P=ice.userData.p;for(let i=0;i<P.length;i++){const p=P[i],s=p[2]*ia;local(p[0],.1,p[1],s||.001,1,(s||.001)*.8,0,p[3],0);ice.setMatrixAt(i,_t)}ice.instanceMatrix.needsUpdate=true;ice.visible=ia>.01;
+  if(streamMeshes.length)streamMeshes[0].material.color.setHex(snowSeason(t)>.5?0xe4e2dc:0x86a9ac);
   for(const l of LAKES)if(l.mesh)l.mesh.material.color.setHex(snowSeason(t)>.5?0xdcd8cc:0x7d9c98);
   const sg=blendSedge(t);tufts.material.color.setRGB(sg[0]*.95,sg[1]*.95,sg[2]*.95);const sn=snowSeason(t);lichens.material.color.setRGB(lerp(.9,.96,sn),lerp(.86,.94,sn),lerp(.66,.9,sn));
   // snowfall
@@ -926,7 +1051,7 @@ function closeScreen(){$('screen').hidden=true;paused=!state||state.ended;const 
 function on(id,fn){const el=$(id);el&&el.addEventListener('click',fn)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 
-function hasSave(){try{return !!localStorage.getItem('stm-save-v1')}catch(e){return false}}
+function hasSave(){try{return !!localStorage.getItem('stm-save-v2')}catch(e){return false}}
 function openTitle(){
   $('hud').hidden=true;
   openScreen(`<div class="coords">60°24′ N · 172°43′ W · Bering Sea</div>
@@ -944,7 +1069,7 @@ function openTitle(){
   on('bJoin',()=>{const c=parseClass($('inClass').value);if(c){CLS=c;if(c.wc===false&&!settings.wcChosen)toast('Watercolour is off for this class to keep the game smooth.');openTitle()}else toast('That class code was not recognised. Check it with your teacher, for example class-g35-y10-s45.')});
   on('tGentle',()=>{settings.tone='gentle';saveSettings();$('tGentle').setAttribute('aria-pressed','true');$('tReal').setAttribute('aria-pressed','false')});
   on('tReal',()=>{settings.tone='realistic';saveSettings();$('tReal').setAttribute('aria-pressed','true');$('tGentle').setAttribute('aria-pressed','false')});
-  on('bStart',()=>{initAudio();if(CLS){const pn=($('inPlayer').value||'').trim();if(!pn){toast('Type your first name or a nickname first, so your teacher knows whose results these are.');$('inPlayer').focus();return}}newGame(($('inName').value||'Willow').trim().slice(0,18));if(CLS)state.player=($('inPlayer').value||'').trim().slice(0,18);beginPlay();setTimeout(()=>{toast('Stay close to your mother, the cow with the pale ring beneath her.');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Tap the ground to walk there. Drag to look around. Tap Nurse to feed.':'Walk with W A S D, or click the ground. Hold E to nurse. Press H for all controls.'),3500)},600)});
+  on('bStart',()=>{initAudio();if(CLS){const pn=($('inPlayer').value||'').trim();if(!pn){toast('Type your first name or a nickname first, so your teacher knows whose results these are.');$('inPlayer').focus();return}}newGame(($('inName').value||'Willow').trim().slice(0,18));if(CLS)state.player=($('inPlayer').value||'').trim().slice(0,18);beginPlay();setTimeout(()=>{toast('Your herd came ashore last August by the Coast Guard station on the southwest shore. Stay close to your mother, the cow with the pale ring beneath her.');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Tap the ground to walk there. Drag to look around. Tap Nurse to feed.':'Walk with W A S D, or click the ground. Hold E to nurse. Press H for all controls.'),3500)},600)});
   on('bCont',()=>{initAudio();if(loadGame())beginPlay();else toast('That save could not be read. Start a new journey instead.')});
   on('bHelp',()=>openHelp(false));on('bSet',()=>openSettings(()=>openTitle()));
 }
@@ -957,6 +1082,8 @@ function openHelp(inGame){
   <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Senses (hold): scent trails, sound ripples, weather feeling and remembered ground</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map</span><kbd>Esc</kbd><span>Pause</span></div>
   <h3>What the colours mean</h3>
   <p>Pale cream ground is healthy lichen. Dark brown patches are lichen that has been grazed away. In winter, snow hides everything and the herd must dig. Sniff (F) to sense what is underneath.</p>
+  <h3>The island</h3>
+  <p>The island’s shape, hills, lakes and streams come from real map and elevation data. Hard winds blow from the north: the lee of a hill is sheltered from storms but fills with deep snow, while bare, windy ridges have thin snow where lichen is easier to reach. Look out for seabird cliffs, arctic foxes, seals and walrus, and the Coast Guard station where your herd came ashore in 1944.</p>
   <h3>Your senses</h3>
   <p>Hold F, or the Senses button, to sense the island the way a reindeer does. <b>Smell</b>: drifting scent trails lead to food (pale green), water (blue) and family (orange). <b>Hearing</b>: calls come from their real direction, and each one leaves a ripple on the ground. <b>Weather</b>: you feel storms and hard winters coming before they arrive. <b>Memory</b>: ground you know glows gold; ground the herd has eaten down looks grey and tired.</p>
   <h3>Generations</h3>
@@ -996,7 +1123,7 @@ function openPause(){if(!state||!$('screen').hidden)return;
 }
 function openMap(){if(!state||!$('screen').hidden)return;
   openScreen(`<h2>The herd’s memory</h2><p style="font-size:1em">Places your family line has found. Dashed lines are routes walked by earlier generations; the pale line is your own path. Click the map to walk there.</p>
-  <canvas id="bigmap" width="762" height="702"></canvas>
+  <canvas id="bigmap" width="${GX*2}" height="${GY*2}"></canvas>
   <div class="maplegend"><span style="color:${ICON.water}">● Water</span><span style="color:${ICON.shelter}">▲ Shelter</span><span style="color:${ICON.peak}">▲ Summit</span><span style="color:${ICON.cape}">◆ Cape</span><span style="color:${ICON.meadow}">● Summer grazing</span><span>${Object.keys(state.discovered).length} of ${PLACES.length} places found</span></div>
   <div class="row"><button class="btn primary" id="bCloseMap">Back to the island</button></div>`,true);
   if(mapDirty)rebuildMapBase();drawMap($('bigmap'),true);
@@ -1016,6 +1143,7 @@ function openAutumn(){
 }
 const NOTES={
   1945:'The first calves were born on St. Matthew in the spring of 1945. With no predators and thick, untouched lichen, nearly every calf survived.',
+  1946:'The Coast Guard closed the LORAN station on September 13, 1946, and the crew left the island. Nobody came back for the reindeer.',
   1957:'In the summer of 1957, biologist David Klein counted about 1,350 reindeer on the real island, almost all of them fat and in excellent condition.',
   1963:'By the summer of 1963 the real herd had grown to about 6,000. Scientists later estimated the island could support roughly 1,670 reindeer over the long term. The lichen was already badly overgrazed.',
   1964:'The winter of 1963–64 brought record snow. Reindeer could not reach the little lichen that was left, and most of the herd starved.',
@@ -1084,7 +1212,7 @@ function openEnding(){state.ended=true;const h=state.history,peak=h.reduce((m,e)
   <div class="stats"><div class="stat"><b>${h.length}</b><span>years on the island</span></div><div class="stat"><b>${peak.toLocaleString()}</b><span>largest herd</span></div><div class="stat"><b>${state.gen}</b><span>generations you played</span></div></div>
   <p>On the real St. Matthew Island, 29 reindeer became about 6,000 in under twenty years, then crashed to 42 after the winter of 1963–64. A herd that grew more slowly, and left lichen to regrow, could have lasted.</p>
   <div class="row"><button class="btn primary" id="bAgain">Begin again</button></div>`,false);
-  try{localStorage.removeItem('stm-save-v1')}catch(e){}
+  try{localStorage.removeItem('stm-save-v2')}catch(e){}
   on('bAgain',()=>{state=null;openTitle()});
 }
 
@@ -1228,8 +1356,8 @@ function drawClassChart(cv,rows){const g=cv.getContext('2d'),W=cv.width,H=cv.hei
 /* ================= save / load ================= */
 function q8(a){let s='';const u=new Uint8Array(landIdx.length);for(let i=0;i<landIdx.length;i++)u[i]=Math.round(clamp(a[landIdx[i]],0,1)*255);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
 function uq8(b,a){const s=atob(b);for(let i=0;i<landIdx.length;i++)a[landIdx[i]]=s.charCodeAt(i)/255}
-function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),MEM:q8(MEM),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v1',JSON.stringify(o))}catch(e){}}
-function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);if(o.MEM)uq8(o.MEM,MEM);else MEM.fill(0);if(o.cls)CLS=o.cls;const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.MEM;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
+function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),MEM:q8(MEM),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v2',JSON.stringify(o))}catch(e){}}
+function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v2'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);if(o.MEM)uq8(o.MEM,MEM);else MEM.fill(0);if(o.cls)CLS=o.cls;const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.MEM;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
   player=mkDeer(px,pz,'calf');player.yaw=pyaw;player.energy=pe;npcs=[];syncHerd(true);placeBands();recolor();rebuildDetail(player.x,player.z);toast(`${SEASONS[Math.floor(state.t)%4]} ${state.year}. Welcome back, ${state.name}.`,'big');return true}catch(e){return false}}
 
 /* ================= main loop ================= */
@@ -1252,12 +1380,12 @@ function frame(now){
     updateHUD(dt);
   }
   if(state&&player)updateSenses(paused?0:dt);sniffPts.material.opacity=senseAmt*.9;sniffPts.visible=senseAmt>.02;
-  if(state&&player){beginDeer();drawDeer(player);for(const d of npcs)drawDeer(d);endDeer()}
+  if(state&&player){beginDeer();drawDeer(player);for(const d of npcs)drawDeer(d);endDeer();updateStation(dt);if(!paused)updateWildlife(dt)}
   updateCamera(dt);sky.position.copy(camera.position);updateLook(dt);
   renderFrame();
 }
 (async function boot(){
-  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();try{buildPost()}catch(e){settings.watercolor=false;console.warn(e)}state=null;recolorTitle();applySettings();$('loading').remove();CLS=parseClass(location.hash);openTitle();
+  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();buildStreams();buildStation();buildWildlife();try{buildPost()}catch(e){settings.watercolor=false;console.warn(e)}$('minimap').width=GX;$('minimap').height=GY;state=null;recolorTitle();applySettings();$('loading').remove();CLS=parseClass(location.hash);openTitle();
   addEventListener('hashchange',()=>{const c=parseClass(location.hash);if(c&&!state){CLS=c;openTitle()}});requestAnimationFrame(frame)}
   catch(err){$('loading').textContent='The island could not be drawn on this device. Try a recent version of Chrome, Edge, Firefox or Safari.';console.error(err)}
 })();

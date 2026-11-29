@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v4)
+# St. Matthew: A Reindeer's Journey (browser prototype, v5)
 
 **Play:** https://jpilof-cmd.github.io/st-matthew-reindeer-journey/ (GitHub Pages, once enabled)
 
@@ -12,14 +12,16 @@ A third-person open-world game set on St. Matthew Island, Alaska (Bering Sea). Y
 - `tools/terrain.py` — traces the coastline from the map image and builds the heightmap (spot heights 365 m and 457 m from the map).
 - `build.py` — `python3 build.py data/terrain.b64` writes `index.html`.
 
-## Rebuilding the terrain
+## Rebuilding the terrain (real data, v5)
 ```
-python3 tools/terrain.py data/st-matthew-map.jpg data
-python3 build.py data/terrain.b64
+python3 tools/fetch_sources.py      # elevation tiles + OpenStreetMap features (Overture Maps)
+python3 tools/terrain_real.py       # writes data/terrain.b64 and data/world.json
+python3 build.py                    # writes index.html
 ```
+`tools/terrain_from_map_v1.py` is the older version that traced the coastline from the map image.
 
 ## Scale
-1 map pixel = 6 world units (the island is about 4.5 km long in game, 51 km in reality). Heights are scaled by 0.15.
+One grid cell is 150 m of real ground and 12 game units (the island is about 4.1 km long in game, 51 km in reality). Heights are real elevation in metres times 0.15 (about twice the true steepness, so cliffs and hills read clearly).
 
 ## Simulation notes
 - No predators (true to the real island).
@@ -57,3 +59,14 @@ Also fixed in v4: natural season changes skipped a season (for example spring to
 
 ## Hosting on GitHub Pages
 `index.html` at the repository root is the whole game. `vendor/three.min.js` (three.js r128, MIT, see `vendor/three.LICENSE`) is a local copy used only on GitHub Pages when a school filter blocks cdnjs. `.nojekyll` makes Pages serve the files as they are. Class links point to the Pages address.
+
+## Real island (v5)
+- **Shape and land**: OpenStreetMap coastline for St. Matthew Island, Hall Island and Pinnacle Rock (via Overture Maps, ODbL).
+- **Elevation**: AWS Terrain Tiles (USGS and other public elevation sources), peaks up to about 470 m.
+- **Water**: 10 real lakes, ponds and lagoons (including the large lagoon) and 12 streams, all drinkable.
+- **Names**: Glory of Russia Cape, Cape Upright, Peak Point, Lunda Head, Kittiwake Head, Bull Seal Point, Sugarloaf Mountain, Sarichef Strait, Cape Hall, Hall Island, Pinnacle Rock.
+- **Wind and snow**: hard winds come from the north. Lee slopes are sheltered from storms but drift deep with snow (lichen harder to reach); exposed ridges are wind-scoured with thin snow (lichen easier to reach). This changes winter feeding in the herd simulation.
+- **LORAN station**: Quonset huts, radio tower, fuel drums and crew in 1945-46; abandoned ruins after it closed on September 13, 1946. The published history says only "the southwest coast, within 0.4 km of a beach landing", so the in-game site is approximate.
+- **Wildlife (scenery only)**: seabird colonies on the cliffs in spring to early autumn, arctic foxes (white in winter), singing voles, McKay's buntings, seals ashore in summer and autumn, walrus in winter and spring.
+- **Weather**: Bering Sea summer fog; summer wildflowers in purples, pinks and blues.
+- The herd simulation uses the main island only (reindeer never reached Hall Island).
