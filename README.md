@@ -70,3 +70,4 @@ Also fixed in v4: natural season changes skipped a season (for example spring to
 - **Wildlife (scenery only)**: seabird colonies on the cliffs in spring to early autumn, arctic foxes (white in winter), singing voles, McKay's buntings, seals ashore in summer and autumn, walrus in winter and spring.
 - **Weather**: Bering Sea summer fog; summer wildflowers in purples, pinks and blues.
 - The herd simulation uses the main island only (reindeer never reached Hall Island).
+
