@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v2)
+# St. Matthew: A Reindeer's Journey (browser prototype, v3)
 
 A third-person open-world game set on St. Matthew Island, Alaska (Bering Sea). You play a reindeer calf born in spring 1945, the year after 29 reindeer were brought to the island. She grows up, leads the herd, and passes on what she learned to her daughter.
 
@@ -33,3 +33,10 @@ Hold F (or the Senses button; tap to toggle on touch screens) to sense the islan
 - **Memory**: ground the family line has walked glows gold; overgrazed lichen shows grey. Discovered places show as light columns. Memory fades slowly each year.
 
 Default season length is now 3 minutes (1, 2, 3 or 5 in Settings).
+
+## Storybook look (v3)
+A soft, dreamy watercolour with thin lines, warm earthy colours and realistic reindeer, faded slightly like a memory of the past (the story takes place in 1944-1966).
+- A full-screen shader pass (`buildPost` / `renderFrame` in the source) adds a hand-painted wobble, soft pigment bleeding, darker pigment at edges, a gentle glow, thin warm-brown ink outlines from the depth buffer, a faded sepia grade that keeps snow white, paper grain and colour washes, and edges that fade into the page.
+- Warm earthy palette: ochre tundra, sage and russet grasses, sienna for eaten-down lichen, cream skies, muted teal sea.
+- Menus and panels are cream paper with brown ink text.
+- Settings > Watercolour look: On/Off, for older or slower devices.
