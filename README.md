@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v3)
+# St. Matthew: A Reindeer's Journey (browser prototype, v4)
 
 A third-person open-world game set on St. Matthew Island, Alaska (Bering Sea). You play a reindeer calf born in spring 1945, the year after 29 reindeer were brought to the island. She grows up, leads the herd, and passes on what she learned to her daughter.
 
@@ -40,3 +40,15 @@ A soft, dreamy watercolour with thin lines, warm earthy colours and realistic re
 - Warm earthy palette: ochre tundra, sage and russet grasses, sienna for eaten-down lichen, cream skies, muted teal sea.
 - Menus and panels are cream paper with brown ink text.
 - Settings > Watercolour look: On/Off, for older or slower devices.
+
+## Classroom mode (v4), grades 3-8
+Title screen > **For teachers**:
+- **Set up a class**: grade band (3-5 or 6-8), years (6, 10 or 1945-1966), season length, tone and watercolour. Produces a class code such as `class-g35-y10-s45` and a class link (the game link plus `#` and the code). Students can also type the code on the title screen.
+- **Lesson guide**: NGSS alignment (3-LS2-1, 3-LS4-3, 3-LS4-4, 4-LS1-2; MS-LS2-1, MS-LS2-4, MS-LS2-5), goals, vocabulary, before/during/after activities, discussion questions, extensions, accessibility and privacy notes. Can be saved as a text file or copied.
+- **Class results**: paste students' results codes; shows a class summary, every student's herd on one chart, a table with each student's answers, and saves a CSV.
+
+In a class session students enter a first name or nickname, the herd cannot die out completely (reindeer are added back, and the game says the real island had no such help), each field survey has a "Think about it" prompt, and the session ends with three reflection questions and a results code (`STM1.` + base64url JSON).
+
+**Privacy:** nothing is sent or stored on a server. Results codes hold only the nickname, the herd's yearly numbers, autumn choices and the student's answers. Students hand them in through the school's own tools.
+
+Also fixed in v4: natural season changes skipped a season (for example spring to autumn, or winter without the field survey).

@@ -106,7 +106,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .note{border-left:3px solid var(--rust);padding:6px 12px;margin-top:12px;background:rgba(208,138,92,.08)}
 .note.good{border-color:var(--lichen);background:var(--wash)}
 .chartwrap{overflow-x:auto;margin-top:8px}
-#chart{display:block;width:100%;max-width:580px;height:auto}
+#chart,#classChart{display:block;width:100%;max-width:580px;height:auto}
+#classChart{max-width:820px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85em;color:var(--muted)}
 .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:1em}
@@ -114,6 +115,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sources a{color:var(--sea)}
 #bigmap{display:block;width:100%;height:auto;border-radius:4px;cursor:crosshair}
 .maplegend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.88em;margin-top:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.tabs button{padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.35);font-weight:600}
+.tabs button[aria-current=page]{background:var(--wash);border-color:var(--lichen)}
+.card.wide{width:min(900px,100%)}
+.guide h3{margin-top:20px}
+.guide ul,.guide ol{margin:6px 0 6px 20px;padding:0;font-family:var(--font-display);font-size:1.08em;line-height:1.45}
+.guide li{margin:3px 0}
+.tablewrap{overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:6px}
+table.std{border-collapse:collapse;width:100%;min-width:560px;font-size:.95em}
+table.std th,table.std td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+table.std th{font-size:.78em;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;background:rgba(255,255,255,.3)}
+table.std td.num{font-variant-numeric:tabular-nums;text-align:right}
+table.std code{font-weight:600}
+.codebox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85em;word-break:break-all;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:6px;padding:10px;user-select:all;-webkit-user-select:all}
+textarea.inp{font:inherit;font-size:1em;width:100%;min-height:70px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.6);color:var(--fg);resize:vertical;box-sizing:border-box}
+.banner{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--wash);border:1px solid var(--lichen);font-weight:600;font-size:.9em}
+.qa{margin-top:10px}
+.qa label{display:block;font-family:var(--font-display);font-size:1.08em;margin-bottom:4px}
+details.ans summary{cursor:pointer;color:var(--sea);font-weight:600}
+details.ans p{font-size:1em;margin:4px 0}
+.think{border-left:3px solid var(--sea);padding:6px 12px;margin-top:12px;background:rgba(75,127,138,.08)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-family:var(--font-display);font-size:1.3em;color:var(--muted);background:var(--ink)}
 #senseVeil{position:absolute;inset:0;pointer-events:none!important;opacity:0;background:radial-gradient(ellipse at center,rgba(84,70,104,0) 40%,rgba(84,70,104,.42) 100%)}
 #senseCard{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:min(310px,calc(100vw - 24px));padding:10px 14px 12px;display:grid;gap:8px;pointer-events:none!important}
@@ -224,7 +246,8 @@ const TONE={
     elder:n=>`${n} died of old age in her thirteenth winter.`
   }
 };
-const T=()=>TONE[settings.tone]||TONE.gentle;
+const T=()=>TONE[(CLS&&CLS.tone)||settings.tone]||TONE.gentle;
+let CLS=null;const SL=()=>(CLS&&CLS.sl)||settings.seasonLen;
 
 /* ================= world data ================= */
 const HM=new Float32Array(NV),HV=new Float32Array(NV),LAND=new Uint8Array(NV),SLOPE=new Float32Array(NV),VAR=new Float32Array(NV);
@@ -352,7 +375,7 @@ void main(){
   const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),post.mat);q.frustumCulled=false;post.scene.add(q);
 }
 function renderFrame(){
-  if(!settings.watercolor||!post.rt){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
+  if(!settings.watercolor||(CLS&&CLS.wc===false&&!settings.wcChosen)||!post.rt){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   const w=renderer.domElement.width,h=renderer.domElement.height;
   if(post.rt.width!==w||post.rt.height!==h){post.rt.setSize(w,h);post.rt.depthTexture.image.width=w;post.rt.depthTexture.image.height=h;post.mat.uniforms.res.value.set(w,h)}
   post.mat.uniforms.lines.value=settings.reduced?.7:1;
@@ -363,12 +386,12 @@ function renderFrame(){
 const C=(h)=>new THREE.Color(h);
 const LOOK={ // keyed by season centre: spring, summer, autumn, winter
   top:[C(0xa9b8b8),C(0xaec0bd),C(0xbcac92),C(0xa7aaae)],
-  hor:[C(0xece4d2),C(0xeee6d0),C(0xead2ae),C(0xe6e4de)],
-  sunC:[C(0xfff0dc),C(0xfff2df),C(0xffd9aa),C(0xf4ece2)],
+  hor:[C(0xe6e6d4),C(0xe6e8d4),C(0xead2ae),C(0xe6e4de)],
+  sunC:[C(0xf6f2e0),C(0xf4f4e2),C(0xffd9aa),C(0xf4ece2)],
   sunI:[.62,.68,.58,.6],elev:[.55,.75,.38,.26],
-  hemiS:[C(0xe9e6dc),C(0xeae8de),C(0xeadccb),C(0xeeeeec)],hemiG:[C(0x8a7a5e),C(0x82805a),C(0x8c6e4a),C(0xb4aca0)],
+  hemiS:[C(0xe2e8da),C(0xe0e9da),C(0xeadccb),C(0xeeeeec)],hemiG:[C(0x7d7e5c),C(0x727e56),C(0x8c6e4a),C(0xb4aca0)],
   seaC:[C(0x6f8a85),C(0x6b8a84),C(0x6f7f78),C(0x7c8a8c)],
-  sedge:[[.56,.6,.42],[.47,.56,.36],[.7,.5,.32],[.55,.48,.4]]
+  sedge:[[.53,.6,.42],[.46,.57,.38],[.7,.5,.32],[.55,.48,.4]]
 };
 function sBlend(t){const u=((t-.5)%4+4)%4,i=Math.floor(u),f=smooth(0,1,u-i);return [i,(i+1)%4,f]}
 function blendC(arr,t,out){const [a,b,f]=sBlend(t);return out.copy(arr[a]).lerp(arr[b],f)}
@@ -518,7 +541,7 @@ function ageYears(){return state.year-state.birthYear+state.t/4}
 function newGame(name){
   for(const k of landIdx){L[k]=1;S[k]=.2;TRAIL[k]=0}MEM.fill(0);senseToggle=false;
   state={year:1945,t:0,winterType:'normal',autumnChoice:0,pop:{Af:24,Am:5,Yf:0,Ym:0,Cf:0,Cm:0},cond:.85,gen:1,name:name||'Willow',birthYear:1945,
-    history:[],routes:[],route:[],discovered:{},lastN:0,lastLichen:100,births:0,storm:{level:0,next:0,dur:0,on:false,exposed:0,total:0,warned:false},nameIdx:1,myCalf:false,balanceYears:0,ended:false,lastNut:1};
+    history:[],routes:[],route:[],choices:[0,0,0],cls:CLS?{...CLS}:null,restocked:0,discovered:{},lastN:0,lastLichen:100,births:0,storm:{level:0,next:0,dur:0,on:false,exposed:0,total:0,warned:false},nameIdx:1,myCalf:false,balanceYears:0,ended:false,lastNut:1};
   const st=pxToWorld(342,522);let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-st.x,dz=vZ(k)-st.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.35&&!lakeAt(vX(k),vZ(k))){bd=dd;best=k}}
   player=mkDeer(vX(best),vZ(best),'calf');player.yaw=2.2;player.energy=.9;player.target=null;
   springBirths(true);
@@ -585,7 +608,8 @@ function endOfSeason(se,fast){
   if(se===3){const sh=1-nut,m=.03+clamp(1.1*(sh-.15)-.4*state.cond,0,.97),mc=Math.min(.98,m*1.3+.05),ma=Math.min(.99,m+.02);
     const before=popTotal();p.Af-=sround(p.Af*ma);p.Am-=sround(p.Am*ma);p.Yf-=sround(p.Yf*m);p.Ym-=sround(p.Ym*m);
     const keepMe=ageYears()<1.1?1:0;p.Cf=Math.max(keepMe,p.Cf-sround(p.Cf*mc));p.Cm-=sround(p.Cm*mc);
-    for(const k in p)p[k]=Math.max(0,p[k]);state.winterLoss=before-popTotal();state.winterNut=nut;state.winterMort=m}
+    for(const k in p)p[k]=Math.max(0,p[k]);state.winterLoss=before-popTotal();state.winterNut=nut;state.winterMort=m;
+    state.restockedNow=0;if(state.cls&&popTotal()<6){const add=6-popTotal();p.Af+=add;state.restocked=(state.restocked||0)+1;state.restockedNow=add}}
   mapDirty=true;
 }
 function startSeason(se){
@@ -811,7 +835,7 @@ function updateNPCs(dt){
     if(fd>32&&momToastT<0){momToastT=25;const dir=compass(fam.x-player.x,fam.z-player.z);toast(fam.role==='mother'?`You hear your mother calling from the ${dir}.`:`You hear your calf ${state.myCalfName} bleating from the ${dir}.`)}}}
 }
 function updateWeather(dt){
-  const st=state.storm,se=Math.floor(state.t)%4,len=settings.seasonLen;
+  const st=state.storm,se=Math.floor(state.t)%4,len=SL();
   if(se===3){const ft=state.t-3,lead=50/len;
     st.brewing=(!st.on&&st.next>ft&&st.next-ft<lead)?1-(st.next-ft)/lead:0;
     if(st.brewing>0&&!st.restless){st.restless=true;toast('The herd grows restless. Heads keep turning to the north.')}
@@ -906,13 +930,18 @@ function openTitle(){
   <h1>St. Matthew<em>A Reindeer’s Journey</em></h1>
   <p>In August 1944, 29 reindeer were carried by barge from Nunivak Island to St. Matthew, a narrow island of tundra and sea cliffs in the middle of the Bering Sea. There were no wolves, no bears, and no hunters. Only lichen, wind and winter.</p>
   <p>You are born the next spring: a reindeer calf who will grow up, lead the herd and pass on what she learned. The goal is not the biggest herd. It is a herd and an island that are both still healthy, generations from now.</p>
+  ${CLS?`<p><span class="banner">Classroom session · Grades ${CLS.b==='68'?'6–8':'3–5'} · ${CLS.y} years · about ${classMinutes(CLS)} minutes</span></p>
+  <div class="field"><label class="lbl" for="inPlayer">Your first name or a nickname (no last names)</label><input id="inPlayer" type="text" maxlength="18" autocomplete="off"></div>`:''}
   <div class="field"><label class="lbl" for="inName">Your calf’s name</label><input id="inName" type="text" maxlength="18" value="Willow"></div>
-  <div class="field"><span class="lbl">How hardship is shown</span><div class="seg" role="group" aria-label="Tone">
+  ${CLS?'':`<div class="field"><span class="lbl">How hardship is shown</span><div class="seg" role="group" aria-label="Tone">
     <button id="tGentle" aria-pressed="${settings.tone==='gentle'}">Gentle (all ages)</button><button id="tReal" aria-pressed="${settings.tone==='realistic'}">Realistic</button></div></div>
-  <div class="row"><button class="btn primary" id="bStart">Begin in spring 1945</button>${hasSave()?'<button class="btn" id="bCont">Continue saved journey</button>':''}<button class="btn" id="bHelp">How to play</button><button class="btn" id="bSet">Settings</button></div>`,false);
+  <div class="field"><label class="lbl" for="inClass">Class code from your teacher (optional)</label><div class="row" style="margin-top:0"><input id="inClass" type="text" maxlength="24" autocomplete="off" placeholder="class-g35-y10-s45"><button class="btn" id="bJoin">Join class</button></div></div>`}
+  <div class="row"><button class="btn primary" id="bStart">Begin in spring 1945</button>${hasSave()?'<button class="btn" id="bCont">Continue saved journey</button>':''}<button class="btn" id="bHelp">How to play</button><button class="btn" id="bSet">Settings</button><button class="btn" id="bTeach">For teachers</button>${CLS?'<button class="btn" id="bLeave">Leave class session</button>':''}</div>`,false);
+  on('bTeach',()=>openTeacher('setup'));on('bLeave',()=>{CLS=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}openTitle()});
+  on('bJoin',()=>{const c=parseClass($('inClass').value);if(c){CLS=c;if(c.wc===false&&!settings.wcChosen)toast('Watercolour is off for this class to keep the game smooth.');openTitle()}else toast('That class code was not recognised. Check it with your teacher, for example class-g35-y10-s45.')});
   on('tGentle',()=>{settings.tone='gentle';saveSettings();$('tGentle').setAttribute('aria-pressed','true');$('tReal').setAttribute('aria-pressed','false')});
   on('tReal',()=>{settings.tone='realistic';saveSettings();$('tReal').setAttribute('aria-pressed','true');$('tGentle').setAttribute('aria-pressed','false')});
-  on('bStart',()=>{initAudio();newGame(($('inName').value||'Willow').trim().slice(0,18));beginPlay();setTimeout(()=>{toast('Stay close to your mother, the cow with the pale ring beneath her.');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Tap the ground to walk there. Drag to look around. Tap Nurse to feed.':'Walk with W A S D, or click the ground. Hold E to nurse. Press H for all controls.'),3500)},600)});
+  on('bStart',()=>{initAudio();if(CLS){const pn=($('inPlayer').value||'').trim();if(!pn){toast('Type your first name or a nickname first, so your teacher knows whose results these are.');$('inPlayer').focus();return}}newGame(($('inName').value||'Willow').trim().slice(0,18));if(CLS)state.player=($('inPlayer').value||'').trim().slice(0,18);beginPlay();setTimeout(()=>{toast('Stay close to your mother, the cow with the pale ring beneath her.');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Tap the ground to walk there. Drag to look around. Tap Nurse to feed.':'Walk with W A S D, or click the ground. Hold E to nurse. Press H for all controls.'),3500)},600)});
   on('bCont',()=>{initAudio();if(loadGame())beginPlay();else toast('That save could not be read. Start a new journey instead.')});
   on('bHelp',()=>openHelp(false));on('bSet',()=>openSettings(()=>openTitle()));
 }
@@ -954,7 +983,7 @@ function openSettings(back){
   </div><div class="row"><button class="btn primary" id="bDone">Done</button></div>`,true,back);
   const bindSeg=(id,key,conv)=>$(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[key]=conv(b.dataset.v);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));saveSettings()}));
   const bool=v=>v==='true',num=v=>+v,str=v=>v;
-  bindSeg('sTone','tone',str);bindSeg('sWC','watercolor',bool);bindSeg('sSense','senseToggle',bool);bindSeg('sShow','showSounds',bool);bindSeg('sLen','seasonLen',num);bindSeg('sRun','runToggle',bool);bindSeg('sTap','tapMove',bool);bindSeg('sAuto','autoCam',bool);bindSeg('sCam','camSens',num);bindSeg('sUI','uiScale',num);bindSeg('sHC','contrast',bool);bindSeg('sRM','reduced',bool);bindSeg('sSnd','sound',bool);bindSeg('sHW','histWinters',bool);bindSeg('sHN','histNotes',bool);
+  bindSeg('sTone','tone',str);bindSeg('sWC','watercolor',bool);$('sWC').addEventListener('click',()=>{settings.wcChosen=true;saveSettings()});bindSeg('sSense','senseToggle',bool);bindSeg('sShow','showSounds',bool);bindSeg('sLen','seasonLen',num);bindSeg('sRun','runToggle',bool);bindSeg('sTap','tapMove',bool);bindSeg('sAuto','autoCam',bool);bindSeg('sCam','camSens',num);bindSeg('sUI','uiScale',num);bindSeg('sHC','contrast',bool);bindSeg('sRM','reduced',bool);bindSeg('sSnd','sound',bool);bindSeg('sHW','histWinters',bool);bindSeg('sHN','histNotes',bool);
   on('bDone',()=>closeScreen());
 }
 function openPause(){if(!state||!$('screen').hidden)return;
@@ -980,7 +1009,7 @@ function openAutumn(){
   openScreen(`<div class="coords">Autumn ${state.year} · the rut</div><h2>The herd gathers</h2>
   <p>The days shorten and the bulls grow restless. The herd will follow your lead through the rut. Where does it spend the autumn?</p>
   <div class="choice">${AUTUMN.map((a,i)=>`<button data-i="${i}"><b>${a.title}</b><span>${a.desc}</span></button>`).join('')}</div>`,false);
-  $('card').querySelectorAll('.choice button').forEach(b=>b.addEventListener('click',()=>{state.autumnChoice=+b.dataset.i;closeScreen();toast(AUTUMN[state.autumnChoice].title+'.')}));
+  $('card').querySelectorAll('.choice button').forEach(b=>b.addEventListener('click',()=>{state.autumnChoice=+b.dataset.i;(state.choices||(state.choices=[0,0,0]))[state.autumnChoice]++;closeScreen();toast(AUTUMN[state.autumnChoice].title+'.')}));
 }
 const NOTES={
   1945:'The first calves were born on St. Matthew in the spring of 1945. With no predators and thick, untouched lichen, nearly every calf survived.',
@@ -991,12 +1020,13 @@ const NOTES={
 };
 function openReport(){
   const p=state.pop,N=popTotal(),lp=lichenPct();state.lichenNow=lp;const dl=lp-state.lastLichen;
-  const yr=state.year;state.history.push({year:yr+1,n:N,lichen:lp,cond:state.cond,winter:state.winterType});
+  const yr=state.year;const hl=state.history[state.history.length-1];if(!hl||hl.year!==yr+1)state.history.push({year:yr+1,n:N,lichen:lp,cond:state.cond,winter:state.winterType});
+  const cls=state.cls,yearsPlayed=yr+1-1945,classDone=cls&&yearsPlayed>=cls.y;
   const real=Object.entries(NOTES).filter(([y])=>+y===yr+1||+y===yr).map(([,t])=>t);
   let bal=dl<-3?'The herd is eating lichen faster than it can grow back.':dl>1?'The lichen is recovering.':'The lichen is holding about steady.';
   const good=lp>=50&&state.cond>=.5&&N>=20;if(good)state.balanceYears++;else state.balanceYears=0;
   const pa=ageYears()+0.25;const canPass=state.myCalf&&pa>=4;const mustPass=pa>=12.75;
-  const ended=N<3;
+  const ended=N<3&&!cls;
   const lossLine=state.winterLoss>0?T().winterLoss(state.winterLoss):'Every reindeer made it through the winter.';
   const sumLine=state.summerLoss>0?' '+T().calfLoss(state.summerLoss):'';
   openScreen(`<div class="coords">Field survey · spring ${yr+1}</div><h2>Winter ${yr}–${String(yr+1).slice(2)}: ${WINTERS[state.winterType].label.toLowerCase()}</h2>
@@ -1007,13 +1037,15 @@ function openReport(){
   <h3>Herd and lichen over the years</h3>
   <div class="legend"><span><i style="background:var(--sea)"></i>Your herd (log scale)</span><span><i style="background:var(--lichen)"></i>Lichen remaining</span><span><i style="background:var(--rust);height:8px;width:8px;border-radius:50%"></i>Real herd counts</span></div>
   <div class="chartwrap"><canvas id="chart" width="1160" height="420"></canvas></div>
+  ${state.restockedNow?`<div class="note"><span class="lbl">Classroom mode</span><p style="font-size:1em;margin:4px 0">The herd fell so low that ${state.restockedNow} reindeer were added back so your class can keep playing. On the real island, nobody did this.</p></div>`:''}
+  ${cls?`<div class="think"><span class="lbl">Think about it</span><p style="font-size:1.05em;margin:4px 0">${esc(thinkPrompt(cls.b,yearsPlayed))}</p></div>`:''}
   ${ended?`<p>${T().end}</p>`:''}
-  <div class="row">${ended?'<button class="btn primary" id="bEnd">See how it ended</button>':mustPass?`<button class="btn primary" id="bPass">Continue as ${esc(state.myCalfName||'a calf of the herd')}</button>`:`<button class="btn primary" id="bNext">Into spring ${yr+1}</button>${canPass?`<button class="btn" id="bPass">Continue as your daughter, ${esc(state.myCalfName)}</button>`:''}`}</div>`,false);
+  <div class="row">${classDone?`<button class="btn primary" id="bReflect">Finish and reflect</button><span class="lbl">Year ${yearsPlayed} of ${cls.y}: your class session is complete</span>`:ended?'<button class="btn primary" id="bEnd">See how it ended</button>':mustPass?`<button class="btn primary" id="bPass">Continue as ${esc(state.myCalfName||'a calf of the herd')}</button>`:`<button class="btn primary" id="bNext">Into spring ${yr+1}</button>${cls?`<span class="lbl">Year ${yearsPlayed} of ${cls.y}</span>`:''}${canPass?`<button class="btn" id="bPass">Continue as your daughter, ${esc(state.myCalfName)}</button>`:''}`}</div>`,false);
   drawChart($('chart'));
   state.lastLichen=lp;
   on('bNext',()=>{closeScreen();startSeason(0)});
   on('bPass',()=>openHandoff(mustPass));
-  on('bEnd',()=>openEnding());
+  on('bEnd',()=>openEnding());on('bReflect',()=>openReflection());
 }
 function drawChart(cv){const g=cv.getContext('2d'),W=cv.width,H=cv.height,pl=86,pr=70,pt=24,pb=56;g.clearRect(0,0,W,H);
   const css=getComputedStyle(document.documentElement),fg=css.getPropertyValue('--muted').trim()||'#a7b6b4';
@@ -1053,11 +1085,146 @@ function openEnding(){state.ended=true;const h=state.history,peak=h.reduce((m,e)
   on('bAgain',()=>{state=null;openTitle()});
 }
 
+
+/* ================= classroom ================= */
+const GAME_URL='https://claude.ai/artifact/14KN9hCMKYFNswkqDjHcZU';
+function parseClass(str){const m=String(str||'').trim().toLowerCase().replace(/^#/,'').match(/^class-g(35|68)-y(\d{1,2})-s(\d{2,3})(-t1)?(-w0)?$/);if(!m)return null;
+  const y=clamp(+m[2],3,30),sl=clamp(+m[3],30,300);return{b:m[1],y,sl,tone:m[4]?'realistic':'gentle',wc:m[5]?false:true,code:m[0]}}
+function classCode(c){return`class-g${c.b}-y${c.y}-s${c.sl}${c.tone==='realistic'?'-t1':''}${c.wc===false?'-w0':''}`}
+function classMinutes(c){return Math.round(c.y*4*c.sl/60+c.y*.6)}
+const THINK={
+  '35':['What did your herd need to survive on the island this year?','Look at the lichen line on the graph. Is there more lichen or less than last year? Why do you think so?','How did your senses help you find food or stay safe?','How does staying in a herd help reindeer survive a storm?','Were there more reindeer this year or fewer? What made the difference?','If the herd keeps growing, what might happen to the lichen?'],
+  '68':['Describe the pattern in your herd line and lichen line so far. Are they moving together or apart?','Which limiting factor affected your herd most this year: food, weather, or herd size? What is your evidence?','The island can feed about 1,600 reindeer over the long term. How close is your herd to that number?','Lichen grows back slowly. How does that change what a “sustainable” herd size is?','Compare this winter with last winter. How did the type of winter change what happened to the population?','Predict: if nothing changes, what will your graph look like in five years? Explain your reasoning.']};
+function thinkPrompt(b,y){const a=THINK[b]||THINK['35'];return a[(Math.max(1,y)-1)%a.length]}
+const REFLECT={
+  '35':['What happened to the lichen when your herd got bigger?','How did your reindeer senses help you? Give one example.','If you played again, what would you do differently to help both the herd and the island?'],
+  '68':['Make a claim: what caused the biggest change in your herd? Support it with evidence from your survey data and explain your reasoning.','Use your graph to explain overshoot and carrying capacity. When did your herd pass what the island could support, if it did?','Compare two strategies you could use in autumn. Which better protects the herd and the lichen over many years, and what is the trade-off?']};
+function b64e(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64d(str){str=str.replace(/-/g,'+').replace(/_/g,'/');while(str.length%4)str+='=';return decodeURIComponent(escape(atob(str)))}
+function resultsCode(ans){const h=state.history.map(e=>[e.year,e.n,Math.round(e.lichen)]);
+  return'STM1.'+b64e(JSON.stringify({n:state.player||'',b:state.cls.b,y:state.cls.y,g:state.gen,h,c:state.choices||[0,0,0],r:state.restocked||0,a:ans.map(x=>String(x||'').slice(0,500))}))}
+function readCode(code){try{const m=String(code).trim().match(/^STM1\.([A-Za-z0-9_-]+)$/);if(!m)return null;const o=JSON.parse(b64d(m[1]));if(!o||!Array.isArray(o.h))return null;return o}catch(e){return null}}
+function openReflection(){const b=state.cls.b,qs=REFLECT[b];
+  openScreen(`<div class="coords">Classroom session · Grades ${b==='68'?'6–8':'3–5'}</div><h2>Look back on your journey</h2>
+  <p>Answer in your own words. Your answers go into a results code that you hand in to your teacher.</p>
+  ${qs.map((q,i)=>`<div class="qa"><label for="rq${i}">${i+1}. ${esc(q)}</label><textarea class="inp" id="rq${i}" maxlength="500"></textarea></div>`).join('')}
+  <div class="row"><button class="btn primary" id="bCode">Make my results code</button><button class="btn" id="bBackR">Back to the survey</button></div>`,false);
+  on('bBackR',()=>openReport());
+  on('bCode',()=>{const ans=qs.map((_,i)=>$('rq'+i).value.trim());if(ans.filter(Boolean).length<qs.length){toast('Answer all three questions first. A sentence or two for each is enough.');return}openCode(resultsCode(ans))});
+}
+function openCode(code){const h=state.history,peak=h.reduce((m,e)=>Math.max(m,e.n),29),last=h[h.length-1]||{n:popTotal(),lichen:lichenPct()};
+  openScreen(`<h2>Your results code</h2><p>Copy this code and paste it where your teacher asks, for example in Google Classroom. It holds your nickname, your herd’s numbers and your answers. Nothing is sent anywhere by the game.</p>
+  <div class="codebox" id="codeBox">${esc(code)}</div>
+  <div class="row"><button class="btn primary" id="bCopy">Copy code</button><button class="btn" id="bDone2">Back to title</button></div>
+  <div class="stats"><div class="stat"><b>${h.length}</b><span>years played</span></div><div class="stat"><b>${peak.toLocaleString()}</b><span>largest herd</span></div><div class="stat"><b>${last.n.toLocaleString()}</b><span>reindeer at the end</span></div><div class="stat"><b>${Math.round(last.lichen)}%</b><span>lichen left</span></div></div>`,false);
+  on('bCopy',async()=>{try{await navigator.clipboard.writeText(code);toast('Copied. Now paste it where your teacher asked.')}catch(e){const r=document.createRange();r.selectNodeContents($('codeBox'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('Copying is blocked here. The code is selected: press Ctrl+C (or tap and hold, then Copy).')}});
+  on('bDone2',()=>{saveGame();state=null;openTitle()});
+}
+function tabs(cur){const t=[['setup','Set up a class'],['guide','Lesson guide'],['results','Class results']];return`<nav class="tabs" aria-label="Teacher tools">${t.map(([k,l])=>`<button data-tab="${k}" ${k===cur?'aria-current="page"':''}>${l}</button>`).join('')}<button id="bTBack">Back to title</button></nav>`}
+function bindTabs(){$('card').querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTeacher(b.dataset.tab)));on('bTBack',()=>openTitle())}
+let teachCfg={b:'35',y:10,sl:45,tone:'gentle',wc:true},classCodes='';
+function openTeacher(tab){if(tab==='guide')return openGuide();if(tab==='results')return openResults();
+  const c=teachCfg,code=classCode(c);
+  openScreen(`<div class="coords">For teachers</div><h2>Set up a class session</h2>${tabs('setup')}
+  <p>Pick the options below. Students open the game with your class link, or type the class code on the title screen. In a class session, students enter a first name or nickname, the herd cannot die out completely, and the game ends with reflection questions and a results code.</p>
+  <div class="settings">
+  <div class="setting"><span>Grade band</span>${segHTML('cB',[['35','Grades 3–5'],['68','Grades 6–8']],c.b)}<small>Changes the “Think about it” prompts and the final reflection questions.</small></div>
+  <div class="setting"><span>Years to play</span>${segHTML('cY',[[6,'6 years'],[10,'10 years'],[22,'1945–1966 (22)']],c.y)}<small>22 years covers the real boom and crash, and fits two class periods. Progress saves on each device between periods.</small></div>
+  <div class="setting"><span>Season length</span>${segHTML('cS',[[30,'30 s'],[45,'45 s'],[60,'1 min'],[120,'2 min']],c.sl)}</div>
+  <div class="setting"><span>How hardship is shown</span>${segHTML('cT',[['gentle','Gentle'],['realistic','Realistic']],c.tone)}<small>Gentle is recommended for grades 3–5.</small></div>
+  <div class="setting"><span>Watercolour look</span>${segHTML('cW',[['true','On'],['false','Off']],String(c.wc))}<small>Turn off for older Chromebooks if the game feels slow.</small></div>
+  </div>
+  <h3>Estimated time</h3><p>About ${classMinutes(c)} minutes of play, plus 10 minutes for reflection.</p>
+  <h3>Class code</h3><div class="codebox" id="cCode">${esc(code)}</div>
+  <h3>Class link</h3><div class="codebox" id="cLink">${esc(GAME_URL+'#'+code)}</div>
+  <div class="row"><button class="btn primary" id="bCopyLink">Copy class link</button><button class="btn" id="bTry">Try it as a student</button></div>
+  <p style="font-size:1em">Students need to be able to open the game’s link. Share it from the game’s Share menu first. If your school blocks claude.ai, the game can also be hosted on a school-friendly web address.</p>`,true);
+  bindTabs();
+  const bind=(id,key,conv)=>$(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{teachCfg[key]=conv(b.dataset.v);openTeacher('setup')}));
+  bind('cB','b',v=>v);bind('cY','y',v=>+v);bind('cS','sl',v=>+v);bind('cT','tone',v=>v);bind('cW','wc',v=>v==='true');
+  on('bCopyLink',async()=>{const t=GAME_URL+'#'+code;try{await navigator.clipboard.writeText(t);toast('Class link copied.')}catch(e){const r=document.createRange();r.selectNodeContents($('cLink'));const s2=getSelection();s2.removeAllRanges();s2.addRange(r);toast('The link is selected. Press Ctrl+C to copy it.')}});
+  on('bTry',()=>{CLS=parseClass(code);openTitle()});
+}
+const STANDARDS={
+ '35':[['3-LS2-1','Construct an argument that some animals form groups that help members survive.','Herd behaviour: calling the herd, staying close to mother, sheltering together from storms.'],
+  ['3-LS4-3','Construct an argument with evidence that in a particular habitat some organisms can survive well, some survive less well, and some cannot survive at all.','Why the reindeer thrived at first (rich lichen, no predators) and struggled once the lichen was eaten down.'],
+  ['3-LS4-4','Make a claim about the merit of a solution to a problem caused when the environment changes and the types of plants and animals that live there may change.','Autumn grazing choices and resting the land: which choices protect the herd and the island?'],
+  ['4-LS1-2','Use a model to describe that animals receive different types of information through their senses, process the information in their brain, and respond to the information in different ways.','Senses mode: smell trails, hearing ripples, weather feeling and memory of the land.']],
+ '68':[['MS-LS2-1','Analyze and interpret data to provide evidence for the effects of resource availability on organisms and populations of organisms in an ecosystem.','The yearly field survey and the herd-and-lichen graph.'],
+  ['MS-LS2-4','Construct an argument supported by empirical evidence that changes to physical or biological components of an ecosystem affect populations.','Deep-snow and ice-crust winters, overgrazed lichen, and the 1963–64 winter.'],
+  ['MS-LS2-5','Evaluate competing design solutions for maintaining biodiversity and ecosystem services.','Comparing autumn strategies (lowland pastures, familiar paths, windy ridges) and their trade-offs.']]};
+function guideHTML(b){const g35=b==='35';
+  const vocab=g35?['habitat','herd','lichen','population','survive','senses','resource']:['carrying capacity','overshoot','population crash','limiting factor','resource availability','density-dependent','sustainable'];
+  const after=g35?['What did the reindeer need to survive on St. Matthew Island?','What happened to the lichen when the herd got bigger? Why?','How did your senses help you find food or stay safe?','How does living in a herd help reindeer survive?','If you played again, what would you do to help both the herd and the island?']
+   :['Describe the pattern in your herd and lichen graph. When did the lichen begin to fall faster?','Make a claim about what caused your herd to change. Support it with evidence from your data and explain your reasoning (CER).','The real herd peaked near 6,000; scientists estimated the island could support about 1,670 over the long term. Use your data to explain overshoot.','Compare two strategies. Which kept the herd and the lichen healthier over time, and what was the trade-off?','Why did a single hard winter (1963–64) cause such a large crash? Connect weather, food and herd size.'];
+  return`<div class="guide">
+  <h3>Overview</h3><p>In August 1944, 29 reindeer were released on St. Matthew Island in the Bering Sea. With rich lichen and no predators, the herd grew to about 6,000 by 1963. After the record-snow winter of 1963–64, only 42 were left. Students play a reindeer calf who grows up and leads the herd, and they see how food, population size and weather work together.</p>
+  <h3>Learning goals</h3><ul>${g35?'<li>Explain what reindeer need to survive and how a habitat can change.</li><li>Describe how senses help animals find food and stay safe.</li><li>Make a claim about which choices help a herd and its habitat.</li>':'<li>Analyze population and resource data from the game.</li><li>Explain carrying capacity and overshoot using evidence.</li><li>Evaluate strategies for keeping a population and its ecosystem healthy.</li>'}</ul>
+  <h3>NGSS alignment</h3><div class="tablewrap"><table class="std"><thead><tr><th scope="col">Standard</th><th scope="col">Performance expectation</th><th scope="col">Where it appears in the game</th></tr></thead><tbody>${STANDARDS[b].map(r=>`<tr><td><code>${r[0]}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>
+  <p style="font-size:.95em">Crosscutting concepts: cause and effect; stability and change${g35?'':'; patterns'}. Practices: ${g35?'constructing explanations; engaging in argument from evidence':'analyzing and interpreting data; engaging in argument from evidence'}. Check current wording at nextgenscience.org.</p>
+  <h3>Vocabulary</h3><p>${vocab.join(' · ')}</p>
+  <h3>Before playing (5 minutes)</h3><ol><li>Show St. Matthew Island on a map. It is far from the mainland, in the middle of the Bering Sea.</li><li>Ask: “If animals have lots of food and no predators, what will happen to their numbers?” Students write a prediction.</li><li>Show students how to open their senses (hold F, or tap the Senses button).</li></ol>
+  <h3>While playing</h3><ul><li>At each spring field survey, students record the year, the number of reindeer and the lichen remaining${g35?'':', and sketch the graph'}.</li><li>The “Think about it” prompt on each survey can be a quick pair-share.</li>${g35?'<li>Ask students to try each sense and notice what it tells them.</li>':'<li>Ask students to name the limiting factor they think matters most each year.</li>'}</ul>
+  <h3>After playing: discussion questions</h3><ol>${after.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>
+  <h3>Extensions</h3><ul>${g35?'<li>Writing: a journal entry from your reindeer about her first winter.</li><li>Art: draw the island in summer and in winter, and label what changed.</li>':'<li>Math: calculate the percent change in your herd between two years.</li><li>Data: plot the real counts (29 in 1944, about 1,350 in 1957, about 6,000 in 1963, 42 in 1966) beside your own herd.</li><li>Debate: should people have brought reindeer to the island? Use evidence.</li>'}</ul>
+  <h3>Accessibility</h3><ul><li>Play by tapping or clicking only; no keyboard needed.</li><li>Settings: larger text, high-contrast panels, reduced motion, and sound ripples shown on screen for students who are deaf or hard of hearing.</li><li>Gentle mode describes hardship without naming death.</li></ul>
+  <h3>Student privacy</h3><ul><li>The game does not send or store student data anywhere. Progress is saved only on the device.</li><li>Students enter a first name or nickname only. Results codes contain that nickname, the herd’s numbers and the student’s answers.</li><li>Students hand in codes through your own tools, such as Google Classroom, and you paste them into Class results.</li></ul>
+  <h3>Sources</h3><p style="font-size:1em">Klein, D. R. (1968), “The introduction, increase, and crash of reindeer on St. Matthew Island,” Journal of Wildlife Management 32(2). USGS and University of Alaska Fairbanks Geophysical Institute summaries.</p></div>`}
+function guideText(b){const d=document.createElement('div');d.innerHTML=guideHTML(b);let out=`St. Matthew: A Reindeer's Journey. Lesson guide, grades ${b==='68'?'6-8':'3-5'}\n`;
+  d.querySelectorAll('h3,p,li,tr').forEach(el=>{if(el.tagName==='H3')out+=`\n${el.textContent.toUpperCase()}\n`;else if(el.tagName==='LI')out+=`- ${el.textContent}\n`;else if(el.tagName==='TR')out+=[...el.children].map(c=>c.textContent).join(' | ')+'\n';else if(!el.closest('li'))out+=el.textContent+'\n'});return out}
+let guideBand='35';
+function openGuide(){openScreen(`<div class="coords">For teachers</div><h2>Lesson guide</h2>${tabs('guide')}
+  <div class="row" style="margin-top:4px">${segHTML('gB',[['35','Grades 3–5'],['68','Grades 6–8']],guideBand)}<button class="btn" id="bSaveGuide">Save guide as a file</button><button class="btn" id="bCopyGuide">Copy guide text</button></div>${guideHTML(guideBand)}`,true);
+  $('card').classList.add('wide');bindTabs();
+  $('gB').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{guideBand=b.dataset.v;openGuide()}));
+  on('bSaveGuide',()=>saveFile(`st-matthew-lesson-guide-grades-${guideBand==='68'?'6-8':'3-5'}.txt`,guideText(guideBand)));
+  on('bCopyGuide',async()=>{try{await navigator.clipboard.writeText(guideText(guideBand));toast('Lesson guide copied. Paste it into a document.')}catch(e){toast('Copying is blocked here. Use “Save guide as a file” instead.')}});
+}
+async function saveFile(name,text){const dl=await window.claude?.use?.('downloads').catch(()=>null);
+  if(!dl){try{await navigator.clipboard.writeText(text);toast('Saving files is not available here, so the text was copied instead. Paste it into a document.')}catch(e){toast('Saving files is not available here. Try “Copy” instead.')}return}
+  try{await dl.save({filename:name,data:new Blob([text],{type:'text/plain'})});toast('Saved.')}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'This app cannot save files. Open the game in a browser to save.':'The file could not be saved. Try copying instead.')}}
+function summarise(o){const h=o.h,peak=h.reduce((m,e)=>Math.max(m,e[1]),29),last=h[h.length-1]||[1945,29,100];const bal=h.filter(e=>e[2]>=50&&e[1]>=20).length;
+  const pattern=peak>=3*Math.max(1,last[1])&&peak>200?'Boom and crash':last[2]<40?'Overgrazed':bal>=Math.max(3,h.length*.6)?'Balanced':'Mixed';return{peak,last,bal,pattern}}
+function openResults(){
+  openScreen(`<div class="coords">For teachers</div><h2>Class results</h2>${tabs('results')}
+  <p>Paste your students’ results codes below, one per line (they start with STM1.). The codes are read only on this device; nothing is uploaded.</p>
+  <textarea class="inp" id="rCodes" style="min-height:120px" placeholder="STM1.eyJuIjoi...">${esc(classCodes)}</textarea>
+  <div class="row"><button class="btn primary" id="bRead">Show results</button><button class="btn" id="bCSV" hidden>Save as spreadsheet (CSV)</button></div><div id="rOut"></div>`,true);
+  $('card').classList.add('wide');bindTabs();on('bRead',renderResults);if(classCodes)renderResults();
+}
+let lastRows=[];
+function renderResults(){classCodes=$('rCodes').value;const lines=classCodes.split(/\s+/).filter(Boolean);const rows=[];let bad=0;
+  for(const l of lines){const o=readCode(l);if(o)rows.push(o);else bad++}lastRows=rows;const out=$('rOut');
+  if(!rows.length){out.innerHTML=`<p>${bad?`${bad} line${bad>1?'s were':' was'} not a results code.`:'No codes yet.'}</p>`;$('bCSV').hidden=true;return}
+  const S=rows.map(summarise),cnt=k=>S.filter(x=>x.pattern===k).length;
+  out.innerHTML=`<div class="stats"><div class="stat"><b>${rows.length}</b><span>students</span></div><div class="stat"><b>${cnt('Balanced')}</b><span>kept herd and lichen balanced</span></div><div class="stat"><b>${cnt('Boom and crash')}</b><span>boom and crash</span></div><div class="stat"><b>${cnt('Overgrazed')}</b><span>ended overgrazed</span></div></div>
+  ${bad?`<p style="font-size:.95em;color:var(--muted)">${bad} line${bad>1?'s were':' was'} skipped because ${bad>1?'they were not':'it was not'} a results code.</p>`:''}
+  <h3>Every student’s herd</h3><div class="legend"><span>One line per student (log scale)</span><span><i style="background:var(--rust);height:8px;width:8px;border-radius:50%"></i>Real herd counts</span></div>
+  <div class="chartwrap"><canvas id="classChart" width="1160" height="420"></canvas></div>
+  <h3>Students</h3><div class="tablewrap"><table class="std"><thead><tr><th scope="col">Name</th><th scope="col">Grades</th><th scope="col">Years</th><th scope="col">Largest herd</th><th scope="col">Herd at end</th><th scope="col">Lichen left</th><th scope="col">Years in balance</th><th scope="col">Pattern</th><th scope="col">Answers</th></tr></thead><tbody id="rBody"></tbody></table></div>`;
+  const tb=$('rBody');rows.forEach((o,i)=>{const s2=S[i],tr=document.createElement('tr');const cells=[o.n||'(no name)',o.b==='68'?'6–8':'3–5',o.h.length,s2.peak.toLocaleString(),s2.last[1].toLocaleString(),s2.last[2]+'%',s2.bal,s2.pattern];
+    cells.forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j>=2&&j<=6)td.className='num';tr.appendChild(td)});
+    const td=document.createElement('td'),det=document.createElement('details');det.className='ans';const sm=document.createElement('summary');sm.textContent='Read';det.appendChild(sm);
+    (REFLECT[o.b]||REFLECT['35']).forEach((q,k)=>{const pq=document.createElement('p');const bq=document.createElement('b');bq.textContent=q+' ';pq.appendChild(bq);pq.appendChild(document.createTextNode((o.a||[])[k]||''));det.appendChild(pq)});
+    td.appendChild(det);tr.appendChild(td);tb.appendChild(tr)});
+  drawClassChart($('classChart'),rows);$('bCSV').hidden=false;$('bCSV').onclick=()=>saveFile('st-matthew-class-results.csv',toCSV(rows,S));
+}
+function toCSV(rows,S){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const head=['name','grades','years','largest_herd','herd_at_end','lichen_left_pct','years_in_balance','pattern','autumn_lowlands','autumn_paths','autumn_ridges','answer_1','answer_2','answer_3'];
+  return[head.join(','),...rows.map((o,i)=>{const s2=S[i],c=o.c||[0,0,0];return[o.n,o.b==='68'?'6-8':'3-5',o.h.length,s2.peak,s2.last[1],s2.last[2],s2.bal,s2.pattern,c[0],c[1],c[2],...(o.a||[])].map(q).join(',')})].join('\n')}
+function drawClassChart(cv,rows){const g=cv.getContext('2d'),W=cv.width,H=cv.height,pl=86,pr=30,pt=24,pb=56;const css=getComputedStyle(document.documentElement),fg=css.getPropertyValue('--muted').trim();
+  const y1=Math.max(1966,...rows.map(o=>o.h.length?o.h[o.h.length-1][0]:1950)),y0=1944;const X=y=>pl+(y-y0)/(y1-y0)*(W-pl-pr),Y=n=>pt+(1-Math.log10(Math.max(1,n))/4)*(H-pt-pb);
+  g.clearRect(0,0,W,H);g.font='22px "Barlow Semi Condensed",sans-serif';g.fillStyle=fg;g.strokeStyle='rgba(92,68,44,.18)';g.lineWidth=1;
+  for(const n of[1,10,100,1000,10000]){const y=Y(n);g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.textAlign='right';g.fillText(n.toLocaleString(),pl-10,y+7)}
+  g.textAlign='center';for(let y=1945;y<=y1;y+=5)g.fillText(y,X(y),H-pb+32);
+  const sea=css.getPropertyValue('--sea').trim(),rust=css.getPropertyValue('--rust').trim();g.strokeStyle=sea;g.globalAlpha=Math.max(.25,Math.min(.8,4/rows.length));g.lineWidth=3;
+  for(const o of rows){g.beginPath();g.moveTo(X(1944),Y(29));for(const e of o.h)g.lineTo(X(e[0]),Y(e[1]));g.stroke()}g.globalAlpha=1;
+  g.fillStyle=rust;for(const[y,n]of Object.entries(HIST)){g.beginPath();g.arc(X(+y),Y(n),7,0,6.28);g.fill()}}
+
 /* ================= save / load ================= */
 function q8(a){let s='';const u=new Uint8Array(landIdx.length);for(let i=0;i<landIdx.length;i++)u[i]=Math.round(clamp(a[landIdx[i]],0,1)*255);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
 function uq8(b,a){const s=atob(b);for(let i=0;i<landIdx.length;i++)a[landIdx[i]]=s.charCodeAt(i)/255}
 function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),MEM:q8(MEM),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v1',JSON.stringify(o))}catch(e){}}
-function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);if(o.MEM)uq8(o.MEM,MEM);else MEM.fill(0);const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.MEM;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
+function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);if(o.MEM)uq8(o.MEM,MEM);else MEM.fill(0);if(o.cls)CLS=o.cls;const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.MEM;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
   player=mkDeer(px,pz,'calf');player.yaw=pyaw;player.energy=pe;npcs=[];syncHerd(true);placeBands();recolor();rebuildDetail(player.x,player.z);toast(`${SEASONS[Math.floor(state.t)%4]} ${state.year}. Welcome back, ${state.name}.`,'big');return true}catch(e){return false}}
 
 /* ================= main loop ================= */
@@ -1067,8 +1234,8 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   const w=innerWidth,h=innerHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
   if(state&&!paused&&!$('hud').hidden){
-    state.t+=dt/settings.seasonLen;
-    if(Math.floor(state.t)>Math.floor(state.t-dt/settings.seasonLen)||state.t>=4){state.t=Math.min(state.t,Math.floor(state.t-1e-9)+.9999);advanceSeason(false)}
+    const prevSe=Math.floor(state.t);state.t+=dt/SL();
+    if(Math.floor(state.t)>prevSe){state.t=prevSe+.9999;advanceSeason(false)}
     if(!paused){
       callT-=dt;
       updatePlayer(dt);updateNPCs(dt);updateWeather(dt);
@@ -1085,9 +1252,10 @@ function frame(now){
   renderFrame();
 }
 (async function boot(){
-  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();try{buildPost()}catch(e){settings.watercolor=false;console.warn(e)}state=null;recolorTitle();applySettings();$('loading').remove();openTitle();requestAnimationFrame(frame)}
+  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();try{buildPost()}catch(e){settings.watercolor=false;console.warn(e)}state=null;recolorTitle();applySettings();$('loading').remove();CLS=parseClass(location.hash);openTitle();
+  addEventListener('hashchange',()=>{const c=parseClass(location.hash);if(c&&!state){CLS=c;openTitle()}});requestAnimationFrame(frame)}
   catch(err){$('loading').textContent='The island could not be drawn on this device. Try a recent version of Chrome, Edge, Firefox or Safari.';console.error(err)}
 })();
 function recolorTitle(){const s=state;state={t:1.3,winterType:'normal'};recolor();state=s}
-window.__stm={get state(){return state},refresh(){recolor();rebuildDetail(player.x,player.z)},ff(years){let out=[];for(let y=0;y<years*4;y++){const se=Math.floor(state.t)%4;endOfSeason(se,true);if(se===3){const N=popTotal();out.push([state.year+1,N,Math.round(lichenPct()),+state.cond.toFixed(2),state.winterType]);state.lastLichen=lichenPct();state.history.push({year:state.year+1,n:N,lichen:lichenPct()});startSeason(0)}else startSeason(se+1);if(se===1){state.autumnChoice=state.autumnChoice;$('screen').hidden=true;paused=false}}return out}};
+window.__stm={get state(){return state},refresh(grow){if(grow){const st=sedgeTarget(state.t);for(const k of landIdx)S[k]=st}recolor();rebuildDetail(player.x,player.z)},ff(years){let out=[];for(let y=0;y<years*4;y++){const se=Math.floor(state.t)%4;endOfSeason(se,true);if(se===3){const N=popTotal();out.push([state.year+1,N,Math.round(lichenPct()),+state.cond.toFixed(2),state.winterType]);state.lastLichen=lichenPct();state.history.push({year:state.year+1,n:N,lichen:lichenPct()});startSeason(0)}else startSeason(se+1);if(se===1){state.autumnChoice=state.autumnChoice;$('screen').hidden=true;paused=false}}return out}};
 </script>
