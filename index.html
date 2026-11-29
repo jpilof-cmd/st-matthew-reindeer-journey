@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>St. Matthew: A Reindeer's Journey</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -204,6 +206,7 @@ details.ans p{font-size:1em;margin:4px 0}
 <div id="screen" class="screen" hidden><div class="card" id="card"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if(!window.THREE&&location.hostname.endsWith('github.io'))document.write('<script src="vendor/three.min.js"><\/script>')</script>
 <script>
 'use strict';
 /* ================= constants & helpers ================= */
@@ -1087,7 +1090,8 @@ function openEnding(){state.ended=true;const h=state.history,peak=h.reduce((m,e)
 
 
 /* ================= classroom ================= */
-const GAME_URL='https://claude.ai/artifact/14KN9hCMKYFNswkqDjHcZU';
+const PAGES_URL='https://jpilof-cmd.github.io/st-matthew-reindeer-journey/';
+const GAME_URL=location.hostname.endsWith('github.io')?location.origin+location.pathname:PAGES_URL;
 function parseClass(str){const m=String(str||'').trim().toLowerCase().replace(/^#/,'').match(/^class-g(35|68)-y(\d{1,2})-s(\d{2,3})(-t1)?(-w0)?$/);if(!m)return null;
   const y=clamp(+m[2],3,30),sl=clamp(+m[3],30,300);return{b:m[1],y,sl,tone:m[4]?'realistic':'gentle',wc:m[5]?false:true,code:m[0]}}
 function classCode(c){return`class-g${c.b}-y${c.y}-s${c.sl}${c.tone==='realistic'?'-t1':''}${c.wc===false?'-w0':''}`}
@@ -1138,7 +1142,7 @@ function openTeacher(tab){if(tab==='guide')return openGuide();if(tab==='results'
   <h3>Class code</h3><div class="codebox" id="cCode">${esc(code)}</div>
   <h3>Class link</h3><div class="codebox" id="cLink">${esc(GAME_URL+'#'+code)}</div>
   <div class="row"><button class="btn primary" id="bCopyLink">Copy class link</button><button class="btn" id="bTry">Try it as a student</button></div>
-  <p style="font-size:1em">Students need to be able to open the game’s link. Share it from the game’s Share menu first. If your school blocks claude.ai, the game can also be hosted on a school-friendly web address.</p>`,true);
+  <p style="font-size:1em">This link opens the game at its school-friendly address on GitHub Pages. No sign-in is needed, and nothing about students is collected.</p>`,true);
   bindTabs();
   const bind=(id,key,conv)=>$(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{teachCfg[key]=conv(b.dataset.v);openTeacher('setup')}));
   bind('cB','b',v=>v);bind('cY','y',v=>+v);bind('cS','sl',v=>+v);bind('cT','tone',v=>v);bind('cW','wc',v=>v==='true');
@@ -1181,6 +1185,7 @@ function openGuide(){openScreen(`<div class="coords">For teachers</div><h2>Lesso
   on('bCopyGuide',async()=>{try{await navigator.clipboard.writeText(guideText(guideBand));toast('Lesson guide copied. Paste it into a document.')}catch(e){toast('Copying is blocked here. Use “Save guide as a file” instead.')}});
 }
 async function saveFile(name,text){const dl=await window.claude?.use?.('downloads').catch(()=>null);
+  if(!dl&&!window.claude){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.csv')?'text/csv':'text/plain'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Saved to your Downloads folder.');return}catch(e){}}
   if(!dl){try{await navigator.clipboard.writeText(text);toast('Saving files is not available here, so the text was copied instead. Paste it into a document.')}catch(e){toast('Saving files is not available here. Try “Copy” instead.')}return}
   try{await dl.save({filename:name,data:new Blob([text],{type:'text/plain'})});toast('Saved.')}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'This app cannot save files. Open the game in a browser to save.':'The file could not be saved. Try copying instead.')}}
 function summarise(o){const h=o.h,peak=h.reduce((m,e)=>Math.max(m,e[1]),29),last=h[h.length-1]||[1945,29,100];const bal=h.filter(e=>e[2]>=50&&e[1]>=20).length;

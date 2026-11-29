@@ -1,5 +1,7 @@
 # St. Matthew: A Reindeer's Journey (browser prototype, v4)
 
+**Play:** https://jpilof-cmd.github.io/st-matthew-reindeer-journey/ (GitHub Pages, once enabled)
+
 A third-person open-world game set on St. Matthew Island, Alaska (Bering Sea). You play a reindeer calf born in spring 1945, the year after 29 reindeer were brought to the island. She grows up, leads the herd, and passes on what she learned to her daughter.
 
 ## Files
@@ -52,3 +54,6 @@ In a class session students enter a first name or nickname, the herd cannot die 
 **Privacy:** nothing is sent or stored on a server. Results codes hold only the nickname, the herd's yearly numbers, autumn choices and the student's answers. Students hand them in through the school's own tools.
 
 Also fixed in v4: natural season changes skipped a season (for example spring to autumn, or winter without the field survey).
+
+## Hosting on GitHub Pages
+`index.html` at the repository root is the whole game. `vendor/three.min.js` (three.js r128, MIT, see `vendor/three.LICENSE`) is a local copy used only on GitHub Pages when a school filter blocks cdnjs. `.nojekyll` makes Pages serve the files as they are. Class links point to the Pages address.
