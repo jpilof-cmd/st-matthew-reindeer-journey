@@ -113,6 +113,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #bigmap{display:block;width:100%;height:auto;border-radius:4px;cursor:crosshair}
 .maplegend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.88em;margin-top:8px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font-family:var(--font-display);font-size:1.3em;color:var(--muted);background:var(--ink)}
+#senseVeil{position:absolute;inset:0;pointer-events:none!important;opacity:0;background:radial-gradient(ellipse at center,rgba(20,32,52,0) 42%,rgba(20,32,52,.6) 100%)}
+#senseCard{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));width:min(310px,calc(100vw - 24px));padding:10px 14px 12px;display:grid;gap:8px;pointer-events:none!important}
+#senseCard h4{margin:0;font-family:var(--font-display);font-size:1.15em;font-weight:700}
+.sense{display:grid;grid-template-columns:12px minmax(0,1fr);gap:1px 9px;line-height:1.3}
+.sense i{grid-row:1/3;width:10px;height:10px;border-radius:50%;margin-top:3px}
+.sense b{font-size:.74em;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sense span{min-width:0}
 @media (max-width:760px){
   .actions{width:calc(100vw - 24px);max-width:none;flex-wrap:nowrap;gap:6px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
   .actions .act{flex:1 1 0;min-width:0;font-size:.92em;padding:9px 4px}
@@ -122,6 +129,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   .act{min-width:54px;padding:6px 8px 5px}
   .hud-tl{min-width:0}
   #toasts{top:calc(118px + env(safe-area-inset-top,0px));width:calc(100vw - 32px)}
+  #senseCard{top:calc(118px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));width:auto;font-size:.86em;gap:5px;padding:8px 12px}
+  #senseCard h4{display:none}
+  #hud.sensing #toasts{top:auto;bottom:calc(262px + env(safe-area-inset-bottom,0px))}
+  #hud.sensing #toasts .toast:not(:last-child){display:none}
 }
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 @media (pointer:coarse){.act kbd{display:none}}
@@ -131,6 +142,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div id="loading">Charting St. Matthew Island…</div>
 
 <div id="hud" hidden>
+  <div id="senseVeil" aria-hidden="true"></div>
   <div class="hud-tl panel">
     <div class="who"><span id="hudName">Willow</span><span class="gen" id="hudGen">Gen 1</span></div>
     <div class="age" id="hudAge">Newborn calf</div>
@@ -149,12 +161,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div class="hud-br panel"><canvas id="minimap" width="381" height="351" aria-label="Island map. Click to walk there."></canvas></div>
   <div class="actions" role="toolbar" aria-label="Actions">
     <button class="act" id="aGraze"><span id="aGrazeLbl">Graze</span><kbd>E</kbd></button>
-    <button class="act" id="aSniff">Sniff<kbd>F</kbd></button>
+    <button class="act" id="aSense" aria-pressed="false">Senses<kbd>F</kbd></button>
     <button class="act" id="aCall">Call herd<kbd>Q</kbd></button>
     <button class="act" id="aRest">Rest<kbd>R</kbd></button>
     <button class="act" id="aMap">Map<kbd>M</kbd></button>
   </div>
   <div id="prompt" class="panel" hidden></div>
+  <div id="senseCard" class="panel" hidden aria-live="polite">
+    <h4>Your senses</h4>
+    <div class="sense"><i style="background:#ecf2a0"></i><b>Smell</b><span id="snSmell"></span></div>
+    <div class="sense"><i style="background:#ffb88c"></i><b>Hearing</b><span id="snHear"></span></div>
+    <div class="sense"><i style="background:#9fd2ff"></i><b>Weather</b><span id="snWeather"></span></div>
+    <div class="sense"><i style="background:#f2d27a"></i><b>Memory</b><span id="snMem"></span></div>
+  </div>
   <div id="toasts" role="status" aria-live="polite"></div>
 </div>
 
@@ -179,9 +198,9 @@ function nearestV(x,z){const i=clamp(Math.round((x/SC+CX-PX0)/STEP),0,GX-1),j=cl
 const SEASONS=['Spring','Summer','Autumn','Winter'];
 
 /* ================= settings (per viewer) ================= */
-const DEFAULTS={tone:'gentle',seasonLen:120,runToggle:false,tapMove:true,camSens:1,uiScale:1,reduced:false,contrast:false,sound:true,histWinters:true,histNotes:true,autoCam:true};
+const DEFAULTS={v:2,senseToggle:false,showSounds:false,tone:'gentle',seasonLen:180,runToggle:false,tapMove:true,camSens:1,uiScale:1,reduced:false,contrast:false,sound:true,histWinters:true,histNotes:true,autoCam:true};
 let settings={...DEFAULTS};
-try{const s=JSON.parse(localStorage.getItem('stm-settings')||'null');if(s)settings={...DEFAULTS,...s}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('stm-settings')||'null');if(s){settings={...DEFAULTS,...s};if(!(s.v>=2)){settings.seasonLen=180;settings.v=2}}}catch(e){}
 try{if(matchMedia('(prefers-reduced-motion: reduce)').matches&&!localStorage.getItem('stm-settings'))settings.reduced=true}catch(e){}
 function saveSettings(){try{localStorage.setItem('stm-settings',JSON.stringify(settings))}catch(e){}applySettings()}
 function applySettings(){document.documentElement.style.setProperty('--ui-scale',settings.uiScale);document.documentElement.classList.toggle('hc',settings.contrast);if(audio.master)audio.master.gain.value=settings.sound?0.9:0}
@@ -311,7 +330,10 @@ function recolor(){
     const beach=1-smooth(.4,1.6,HV[k]);r=lerp(r,.55,beach);g=lerp(g,.53,beach);bl=lerp(bl,.47,beach);
     let sn=snowS>.02?clamp(snowS+(HM[k]-120)/450,0,1):(t>=1&&t<2?0:clamp((HM[k]-380)/120,0,.6));sn*=1-.5*rock;
     r=lerp(r,.93,sn);g=lerp(g,.95,sn);bl=lerp(bl,.97,sn);
-    col[k*3]=r*(1+v);col[k*3+1]=g*(1+v);col[k*3+2]=bl*(1+v)}
+    r*=1+v;g*=1+v;bl*=1+v;
+    if(senseAmt>.001){let sr,sgc,sb;if(LMAX[k]>.25){const h=L[k];sr=lerp(.46,1,h);sgc=lerp(.5,.86,h);sb=lerp(.6,.5,h)}else{sr=.62;sgc=.62;sb=.6}
+      const known=.3+.7*MEM[k];sr=lerp(.32,sr,known);sgc=lerp(.36,sgc,known);sb=lerp(.44,sb,known);const w=senseAmt*.85;r=lerp(r,sr,w);g=lerp(g,sgc,w);bl=lerp(bl,sb,w)}
+    col[k*3]=r;col[k*3+1]=g;col[k*3+2]=bl}
   colorAttr.needsUpdate=true;mapDirty=true;
 }
 
@@ -411,10 +433,10 @@ function placeBands(){
 const audio={};
 function initAudio(){if(audio.ctx)return;try{const ctx=new (window.AudioContext||window.webkitAudioContext)();audio.ctx=ctx;audio.master=ctx.createGain();audio.master.gain.value=settings.sound?.9:0;audio.master.connect(ctx.destination);
   const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5}audio.noise=buf;
-  const mk=(type,freq,q)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=ctx.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(audio.master);s.start();return{f,g}};
+  const mk=(type,freq,q)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;const g=ctx.createGain();g.gain.value=0;s.connect(f);f.connect(g);let p=null;if(ctx.createStereoPanner){p=ctx.createStereoPanner();g.connect(p);p.connect(audio.master)}else g.connect(audio.master);s.start();return{f,g,p}};
   audio.wind=mk('bandpass',500,.5);audio.surf=mk('lowpass',260,.7);
  }catch(e){audio.ctx=null}}
-function grunt(pitch=1,vol=.25,delay=0){const ctx=audio.ctx;if(!ctx||!settings.sound)return;const t=ctx.currentTime+delay;const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(95*pitch,t);o.frequency.exponentialRampToValueAtTime(70*pitch,t+.28);const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=520*pitch;const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(f);f.connect(g);g.connect(audio.master);o.start(t);o.stop(t+.35)}
+function grunt(pitch=1,vol=.25,delay=0,pan=0){const ctx=audio.ctx;if(!ctx||!settings.sound)return;const t=ctx.currentTime+delay;const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(95*pitch,t);o.frequency.exponentialRampToValueAtTime(70*pitch,t+.28);const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=520*pitch;const g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(f);f.connect(g);if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);p.connect(audio.master)}else g.connect(audio.master);o.start(t);o.stop(t+.35)}
 function chime(){const ctx=audio.ctx;if(!ctx||!settings.sound)return;[523,784].forEach((fq,i)=>{const t=ctx.currentTime+i*.12,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=fq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+1.1);o.connect(g);g.connect(audio.master);o.start(t);o.stop(t+1.2)})}
 function step(vol,snowy){const ctx=audio.ctx;if(!ctx||!settings.sound)return;const s=ctx.createBufferSource();s.buffer=audio.noise;const f=ctx.createBiquadFilter();f.type=snowy?'highpass':'lowpass';f.frequency.value=snowy?1800:500;const g=ctx.createGain(),t=ctx.currentTime;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);s.connect(f);f.connect(g);g.connect(audio.master);s.start(t,Math.random()*1.5,.1)}
 
@@ -434,7 +456,7 @@ function lichenPct(){let s=0;for(const k of landIdx)s+=LMAX[k]*L[k];return s/CL*
 function ageYears(){return state.year-state.birthYear+state.t/4}
 
 function newGame(name){
-  for(const k of landIdx){L[k]=1;S[k]=.2;TRAIL[k]=0}
+  for(const k of landIdx){L[k]=1;S[k]=.2;TRAIL[k]=0}MEM.fill(0);senseToggle=false;
   state={year:1945,t:0,winterType:'normal',autumnChoice:0,pop:{Af:24,Am:5,Yf:0,Ym:0,Cf:0,Cm:0},cond:.85,gen:1,name:name||'Willow',birthYear:1945,
     history:[],routes:[],route:[],discovered:{},lastN:0,lastLichen:100,births:0,storm:{level:0,next:0,dur:0,on:false,exposed:0,total:0,warned:false},nameIdx:1,myCalf:false,balanceYears:0,ended:false,lastNut:1};
   const st=pxToWorld(342,522);let best=null,bd=1e18;for(const k of landIdx){const dx=vX(k)-st.x,dz=vZ(k)-st.z,dd=dx*dx+dz*dz;if(dd<bd&&SLOPE[k]<.35&&!lakeAt(vX(k),vZ(k))){bd=dd;best=k}}
@@ -510,7 +532,7 @@ function startSeason(se){
   state.t=se;
   if(se===0){state.year++;const p=state.pop;p.Af+=p.Yf;p.Am+=p.Ym;p.Yf=p.Cf;p.Ym=p.Cm;p.Cf=0;p.Cm=0;
     if(ageYears()<1.05){/* player was a calf, now yearling: stays counted in Yf */}
-    springBirths(false);
+    springBirths(false);for(const k of landIdx)MEM[k]*=.92;
     const pa=ageYears();state.myCalf=false;
     if(pa>=2.9&&state.cond>.3&&state.births>0){state.myCalf=true;state.myCalfName=state.myCalfName||NAMES[state.nameIdx%NAMES.length]}
     toast(`Spring ${state.year}`,'big');
@@ -518,12 +540,13 @@ function startSeason(se){
     if(state.myCalf)toast(`Your calf ${state.myCalfName} is born. She stays close to you.`);
   }
   if(se===1)toast(`Summer ${state.year}`,'big');
-  if(se===2){toast(`Autumn ${state.year}`,'big');openAutumn()}
-  if(se===3){let w='normal';const r=Math.random();if(settings.histWinters&&state.year===1963)w='deep';else w=r<.65?'normal':r<.87?'deep':'icing';state.winterType=w;toast(`Winter ${state.year}–${String(state.year+1).slice(2)}`,'big');toast(WINTERS[w].fore);
+  if(se===2){state.nextWinter=pickWinter();toast(`Autumn ${state.year}`,'big');openAutumn()}
+  if(se===3){const w=state.nextWinter||pickWinter();state.nextWinter=null;state.winterType=w;toast(`Winter ${state.year}–${String(state.year+1).slice(2)}`,'big');toast(WINTERS[w].fore);
     state.storm.next=.12+Math.random()*.2;state.storm.on=false}
   if(se===1||se===3)placeBands();
   syncHerd();recolor();rebuildDetail(player.x,player.z);saveGame();
 }
+function pickWinter(){if(settings.histWinters&&state.year===1963)return'deep';const r=Math.random();return r<.65?'normal':r<.87?'deep':'icing'}
 function advanceSeason(fast){
   const se=Math.floor(state.t)%4;
   endOfSeason(se,fast);
@@ -538,12 +561,12 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
   keys[k]=true;
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
   if(k==='shift'&&settings.runToggle&&!e.repeat)runToggled=!runToggled;
-  if(k==='e')grazeHeld=true;if(k==='f')sniff();if(k==='q')callHerd();if(k==='r')openRest();if(k==='m')openMap();
+  if(k==='e')grazeHeld=true;if(k==='f'&&!e.repeat){if(settings.senseToggle)senseToggle=!senseToggle;else senseHeld=true}if(k==='q')callHerd();if(k==='r')openRest();if(k==='m')openMap();
   if(k==='escape'||k==='p')openPause();if(k==='h')openHelp(true);
   if(k==='w'||k==='a'||k==='s'||k==='d'||k.startsWith('arrow'))player&&(player.target=null);
 });
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='e')grazeHeld=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;grazeHeld=false});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='e')grazeHeld=false;if(k==='f')senseHeld=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;grazeHeld=false;senseHeld=false});
 let cam={yaw:2.2+Math.PI,pitch:.32,dist:8,lastDrag:-10};
 const ptrs=new Map();let drag=null,pinch=null;
 canvas.addEventListener('pointerdown',e=>{canvas.focus();initAudio();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);
@@ -560,31 +583,106 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 const _ray=new THREE.Raycaster();
 function pickGround(cx,cy){const r=canvas.getBoundingClientRect();_ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},camera);const o=_ray.ray.origin,d=_ray.ray.direction;let prev=0;for(let t=.5;t<2500;t+=Math.max(.5,t*.02)){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;if(y<heightAt(x,z)||y<0){let a=prev,b=t;for(let i=0;i<12;i++){const m=(a+b)/2,ym=o.y+d.y*m,xm=o.x+d.x*m,zm=o.z+d.z*m;if(ym<heightAt(xm,zm)||ym<0)b=m;else a=m}const X=o.x+d.x*b,Z=o.z+d.z*b;return{x:X,z:Z,y:heightAt(X,Z)}}prev=t}return null}
 function bindAct(id,fn){$(id).addEventListener('click',e=>{initAudio();fn();canvas.focus()})}
-bindAct('aGraze',()=>{grazeToggle=!grazeToggle});bindAct('aSniff',()=>sniff());bindAct('aCall',()=>callHerd());bindAct('aRest',()=>openRest());bindAct('aMap',()=>openMap());
+bindAct('aGraze',()=>{grazeToggle=!grazeToggle});bindAct('aCall',()=>callHerd());bindAct('aRest',()=>openRest());bindAct('aMap',()=>openMap());
 $('btnPause').addEventListener('click',()=>openPause());
+{const b=$('aSense');let t0=0;b.addEventListener('pointerdown',e=>{initAudio();t0=performance.now();if(!settings.senseToggle)senseHeld=true;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+ const up=()=>{if(!t0)return;const quick=performance.now()-t0<280;t0=0;if(settings.senseToggle||quick){senseHeld=false;senseToggle=!senseToggle}else senseHeld=false;canvas.focus()};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();senseToggle=!senseToggle}})}
 $('minimap').addEventListener('click',e=>{if(!state||paused)return;const r=e.target.getBoundingClientRect();const i=(e.clientX-r.left)/r.width*(GX-1),j=(e.clientY-r.top)/r.height*(GY-1);const x=(PX0+i*STEP-CX)*SC,z=(PY0+j*STEP-CZ)*SC,y=heightAt(x,z);if(y>.25){player.target={x,z,y};marker.position.set(x,y+.08,z);marker.visible=true;toast('Walking toward the spot you chose on the map.')}else toast('That spot is open water. Pick a place on land.')});
 
 /* ================= toasts & prompt ================= */
 function toast(msg,cls){const el=document.createElement('div');el.className='toast panel '+(cls||'');el.textContent=msg;const box=$('toasts');box.appendChild(el);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>el.remove(),cls==='big'?3200:6500)}
 
 /* ================= actions ================= */
-let sniffT=0,sniffCD=0,callT=0;
+let callT=0;
 function compass(dx,dz){const a=Math.atan2(dx,-dz);const n=['north','northeast','east','southeast','south','southwest','west','northwest'];return n[((Math.round(a/(Math.PI/4))%8)+8)%8]}
 function foodAt(k,se){const lf=se===3?WINTERS[state.winterType].access:LF[se];return SF[se]*S[k]*SMAX[k]+lf*L[k]*LMAX[k]*(se===3?2.5:1)}
-function sniff(){if(!state||paused||sniffCD>0)return;sniffCD=4;sniffT=4.5;const se=Math.floor(state.t)%4;
+function refreshFoodPts(){const se=Math.floor(state.t)%4;
   const pos=sniffPts.geometry.attributes.position.array,col=sniffPts.geometry.attributes.color.array;let n=0;
   for(let i=0;i<600;i++){const a=Math.random()*6.28,r=4+Math.sqrt(Math.random())*60,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r,y=heightAt(x,z);if(y<.3)continue;const k=nearestV(x,z),q=clamp(foodAt(k,se)/(se===3?.35:.6),0,1);
     pos[n*3]=x;pos[n*3+1]=y+.4+Math.random()*1.2;pos[n*3+2]=z;const c=q>.55?[.85,.9,.55]:q>.25?[.9,.66,.35]:[.55,.5,.48];col[n*3]=c[0];col[n*3+1]=c[1];col[n*3+2]=c[2];n++}
-  sniffPts.geometry.setDrawRange(0,n);sniffPts.geometry.attributes.position.needsUpdate=true;sniffPts.geometry.attributes.color.needsUpdate=true;
-  let best=-1,bv=0;for(let t=0;t<900;t++){const a=Math.random()*6.28,r=40+Math.random()*380,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r;const k=nearestV(x,z);if(!LAND[k])continue;const v=foodAt(k,se);if(v>bv){bv=v;best=k}}
-  const here=foodAt(nearestV(player.x,player.z),se);
-  let msg=here>.3*(se===3?.5:1)?'Good food right here. ':'Not much to eat here. ';
-  if(best>=0&&bv>here*1.2)msg+=`The air carries ${se===3?'lichen':se===1?'fresh sedge':'good grazing'} from the ${compass(vX(best)-player.x,vZ(best)-player.z)}.`;
-  const und=PLACES.filter(p=>p.type==='water'&&!state.discovered[p.id]).map(p=>[p,Math.hypot(p.x-player.x,p.z-player.z)]).sort((a,b)=>a[1]-b[1])[0];
-  if(und&&und[1]<700)msg+=` You smell fresh water to the ${compass(und[0].x-player.x,und[0].z-player.z)}.`;
-  toast(msg);
-}
+  sniffPts.geometry.setDrawRange(0,n);sniffPts.geometry.attributes.position.needsUpdate=true;sniffPts.geometry.attributes.color.needsUpdate=true}
 function callHerd(){if(!state||paused)return;callT=9;grunt(player.s<.8?1.8:1.1,.3);npcs.slice(0,6).forEach((d,i)=>grunt(d.type==='calf'?1.9:d.type==='bull'?.8:1,.12,.4+i*.25+Math.random()*.2));toast('You call out. The herd answers and gathers around you.')}
+
+
+/* ================= senses ================= */
+let senseHeld=false,senseToggle=false,senseAmt=0,senseWas=false,senseCD=0,senseRefresh=0,herdCallT=4,momCallT=0,momToastT=0,cardT=0,coastT=0,smellSrc=[],smellText='';
+const MEM=new Float32Array(NV);
+const senseActive=()=>!!state&&!paused&&!$('hud').hidden&&(senseHeld||senseToggle);
+let scent,ripples=[],beacons=[],streaks;
+const SCOL={food:[.92,.96,.6],water:[.58,.84,1],family:[1,.68,.5],herd:[.98,.88,.74]};
+function buildSenses(){
+  const n=900,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  scent=new THREE.Points(g,new THREE.PointsMaterial({size:.55,map:dotTex,vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false}));scent.frustumCulled=false;scent.visible=false;
+  scent.userData.p=[];for(let i=0;i<n;i++)scent.userData.p.push({s:i,v:Math.random(),ph:Math.random()*6.28,o:Math.random()-.5});scene.add(scent);
+  for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.RingGeometry(.9,1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide}));m.visible=false;m.userData.t=0;scene.add(m);ripples.push(m)}
+  for(const p of PLACES){if(p.type==='far')continue;const m=new THREE.Mesh(new THREE.CylinderGeometry(1.4,2.8,80,12,1,true).translate(0,40,0),new THREE.MeshBasicMaterial({color:new THREE.Color(ICON[p.type]),transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide}));m.position.set(p.x,heightAt(p.x,p.z),p.z);m.visible=false;m.userData.place=p;scene.add(m);beacons.push(m)}
+  const sn=240,sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(sn*6),3));
+  streaks=new THREE.LineSegments(sg,new THREE.LineBasicMaterial({color:0xf2f7ff,transparent:true,opacity:0,depthWrite:false,fog:false}));streaks.frustumCulled=false;streaks.visible=false;
+  streaks.userData.p=[];for(let i=0;i<sn;i++)streaks.userData.p.push([(Math.random()-.5)*90,1.5+Math.random()*14,(Math.random()-.5)*90,.6+Math.random()*.8]);scene.add(streaks);
+}
+function listenerRight(){const fx=-Math.sin(cam.yaw),fz=-Math.cos(cam.yaw);return[-fz,fx]}
+function ripple(x,z,kind,size){const m=ripples.find(r=>!r.visible)||ripples.reduce((a,b)=>a.userData.t>b.userData.t?a:b);const c=SCOL[kind]||SCOL.herd;m.material.color.setRGB(c[0],c[1],c[2]);m.position.set(x,heightAt(x,z)+.15,z);m.userData.t=0;m.userData.size=size;m.visible=true}
+function soundAt(x,z,kind,pitch,vol){if(!state||!player)return;const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);if(d>330)return;
+  const v=vol*Math.pow(clamp(1-d/330,0,1),1.3)*(senseActive()?1.7:1);const[rx,rz]=listenerRight();const pan=d>.5?clamp((dx*rx+dz*rz)/d,-1,1)*.9:0;
+  grunt(pitch,v,0,pan);if(senseAmt>.1||settings.showSounds)ripple(x,z,kind,kind==='family'?8:5)}
+function computeSmell(){const se=Math.floor(state.t)%4,src=[],here=foodAt(nearestV(player.x,player.z),se),cand=[];
+  for(let t=0;t<700;t++){const a=Math.random()*6.28,r=30+Math.random()*420,x=player.x+Math.cos(a)*r,z=player.z+Math.sin(a)*r,k=nearestV(x,z);if(!LAND[k]||SLOPE[k]>1)continue;cand.push([foodAt(k,se),x,z])}
+  cand.sort((a,b)=>b[0]-a[0]);let nf=0;for(const c of cand){if(nf>=3||c[0]<here*1.15||c[0]<.015)break;if(src.some(q=>Math.hypot(q.x-c[1],q.z-c[2])<90))continue;src.push({kind:'food',x:c[1],z:c[2]});nf++}
+  if(se!==3){let lk=null,ld=1e9;for(const l of LAKES){if(l.level==null)continue;const d=Math.hypot(l.x-player.x,l.z-player.z);if(d<ld){ld=d;lk=l}}if(lk&&ld>lk.r+6&&ld<1100)src.push({kind:'water',x:lk.x,z:lk.z})}
+  const fam=(ageYears()<1&&npcs.find(n=>n.role==='mother'))||npcs.find(n=>n.role==='mycalf');if(fam&&Math.hypot(fam.x-player.x,fam.z-player.z)>7)src.push({kind:'family',x:fam.x,z:fam.z,ref:fam});
+  if(nearCount<6&&npcs.length){let cx=0,cz=0,c=0;for(const d of npcs){if(Math.hypot(d.x-player.x,d.z-player.z)>40){cx+=d.x;cz+=d.z;c++}}if(c)src.push({kind:'herd',x:cx/c,z:cz/c})}
+  const f=src.find(q=>q.kind==='food'),w=src.find(q=>q.kind==='water'),dir=q=>compass(q.x-player.x,q.z-player.z);
+  let t=f?`${se===3?'Lichen under the snow':se===1?'Fresh sedge':'Good grazing'} to the ${dir(f)}.`:here>.02?'The best food nearby is right here.':'Very little food anywhere near.';
+  if(w)t+=` Fresh water to the ${dir(w)}.`;smellText=t;return src}
+function hearingText(){const fam=(ageYears()<1&&npcs.find(n=>n.role==='mother'))||npcs.find(n=>n.role==='mycalf');let t='';
+  if(fam){const d=Math.hypot(fam.x-player.x,fam.z-player.z),who=fam.role==='mother'?'Your mother':`Your calf ${state.myCalfName}`;t=d<14?`${who} is right beside you.`:`${who} is calling from the ${compass(fam.x-player.x,fam.z-player.z)}.`}
+  else t=nearCount>8?'The herd is all around you, grunting softly.':'The herd sounds far away.';
+  let cx=0,cz=0,c=0;for(let a=0;a<12;a++){const an=a/12*6.28,x=Math.cos(an)*90,z=Math.sin(an)*90;if(heightAt(player.x+x,player.z+z)<0){cx+=x;cz+=z;c++}}if(c)t+=` Waves break to the ${compass(cx,cz)}.`;return t}
+function weatherText(){const se=Math.floor(state.t)%4,st=state.storm;
+  if(st.on)return'A storm is here. Get out of the wind, into the lee of the hills.';
+  if(se===3&&st.brewing>0)return st.brewing>.6?'A storm is almost here, rolling in from the north.':'A storm is building far to the north. There is time to find shelter.';
+  if(se===2&&state.t>2.25&&state.nextWinter)return{normal:'The coming winter feels ordinary.',deep:'The air smells of heavy snow. A deep winter is coming.',icing:'Rain on cold ground. Ice is coming this winter.'}[state.nextWinter];
+  if(se===3)return`${WINTERS[state.winterType].label}. No storm close.`;
+  return['Mild air. The snow is melting away.','Warm and calm. No hard weather coming.','Cooling days. Winter is still a way off.'][se]}
+function memoryText(){const k=nearestV(player.x,player.z),m=MEM[k];let t=m>.5?'You know this ground well.':m>.15?'This ground feels faintly familiar.':'New ground. Nothing here is familiar yet.';
+  if(LMAX[k]<.25)t+=' Little lichen grows here.';else t+=L[k]>.7?' The lichen here is thick.':L[k]>.4?' The lichen here is thinning.':' The lichen here is torn and eaten down.';return t}
+function stampMem(){const i0=Math.round((player.x/SC+CX-PX0)/STEP),j0=Math.round((player.z/SC+CZ-PY0)/STEP);for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const i=i0+di,j=j0+dj;if(i<0||j<0||i>=GX||j>=GY)continue;const k=j*GX+i,v=1-Math.hypot(di,dj)/4.2;if(v>MEM[k])MEM[k]=v}}
+function updateSenses(dt){
+  const act=senseActive();
+  if(act&&!senseWas){smellSrc=computeSmell();refreshFoodPts();senseRefresh=2.5;cardT=0;
+    if(!state.senseTutorial){state.senseTutorial=true;toast('Scent trails lead to food, water and family. Ripples show where sounds come from. Gold ground is remembered; grey ground has been eaten down.','memory')}
+    else if(senseCD<=0){const k=nearestV(player.x,player.z);if(LMAX[k]>.35&&L[k]<.35){toast('The lichen here is torn and thin. It barely tastes of anything.');senseCD=8}}}
+  const b=$('aSense');b.classList.toggle('on',act);b.setAttribute('aria-pressed',String(act));senseWas=act;
+  const prev=senseAmt;senseAmt=clamp(senseAmt+(act?1:-1)*dt/(settings.reduced?.12:.4),0,1);if(prev!==senseAmt)recolor();
+  $('senseVeil').style.opacity=senseAmt.toFixed(3);const card=$('senseCard');card.hidden=senseAmt<.05;$('hud').classList.toggle('sensing',!card.hidden);card.style.opacity=senseAmt;
+  senseCD-=dt;
+  if(act){senseRefresh-=dt;if(senseRefresh<0){senseRefresh=2.5;smellSrc=computeSmell();refreshFoodPts()}
+    for(const q of smellSrc)if(q.ref){q.x=q.ref.x;q.z=q.ref.z}
+    cardT-=dt;if(cardT<0){cardT=.5;$('snSmell').textContent=smellText;$('snHear').textContent=hearingText();$('snWeather').textContent=weatherText();$('snMem').textContent=memoryText()}}
+  // scent trails
+  const P=scent.userData.p,pos=scent.geometry.attributes.position.array,col=scent.geometry.attributes.color.array,now=performance.now()/1000;
+  scent.visible=senseAmt>.02&&smellSrc.length>0;scent.material.opacity=senseAmt*.95;
+  if(scent.visible)for(let i=0;i<P.length;i++){const p=P[i];const q=smellSrc[p.s%smellSrc.length];
+    const dx=player.x-q.x,dz=player.z-q.z,len=Math.hypot(dx,dz)||1,seg=Math.min(len,120),u0=1-seg/len;
+    p.v+=dt*(settings.reduced?5:9)/seg;if(p.v>1){p.v-=1;p.s=(Math.random()*smellSrc.length)|0;p.o=Math.random()-.5}
+    const u=u0+p.v*(1-u0)*Math.max(0,1-9/len),x0=q.x+dx*u,z0=q.z+dz*u,w=Math.sin(p.v*8+p.ph+now*1.3)*1.6*(1-p.v*.5)+p.o*3.2,nx=-dz/len,nz=dx/len,x=x0+nx*w,z=z0+nz*w;
+    pos[i*3]=x;pos[i*3+1]=heightAt(x,z)+.7+.5*Math.sin(p.ph+now*2+p.v*5);pos[i*3+2]=z;const c=SCOL[q.kind];col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2]}
+  if(scent.visible){scent.geometry.attributes.position.needsUpdate=true;scent.geometry.attributes.color.needsUpdate=true}
+  // ripples
+  for(const m of ripples){if(!m.visible)continue;m.userData.t+=dt;const f=m.userData.t/1.7;if(f>=1){m.visible=false;continue}m.scale.setScalar(.4+f*m.userData.size);m.material.opacity=(1-f)*.85}
+  // place beacons from memory
+  for(const m of beacons){const on=senseAmt>.03&&state.discovered[m.userData.place.id];m.visible=!!on;if(on)m.material.opacity=senseAmt*(.2+.06*Math.sin(now*2))}
+  // wind streaks
+  const se=Math.floor(state.t)%4,st=state.storm,wa=senseAmt*Math.max(.14,st.brewing||0,st.level*.7,se===3?.28:0);streaks.visible=wa>.01;
+  if(streaks.visible){const a=streaks.geometry.attributes.position.array,S=streaks.userData.p,sp=14+40*wa,nVis=Math.floor(S.length*clamp(wa*1.4,0,1));
+    for(let i=0;i<S.length;i++){const q=S[i];q[2]+=dt*sp*q[3];q[0]+=dt*sp*.15;if(q[2]>45){q[2]-=90;q[0]=(Math.random()-.5)*90;q[1]=1.5+Math.random()*14}if(q[0]>45)q[0]-=90;
+      const L2=i<nVis?2+4*wa:0,bx=camera.position.x+q[0],by=Math.max(heightAt(camera.position.x+q[0],camera.position.z+q[2]),0)+q[1],bz=camera.position.z+q[2];
+      a[i*6]=bx;a[i*6+1]=by;a[i*6+2]=bz-L2;a[i*6+3]=bx+L2*.15;a[i*6+4]=by;a[i*6+5]=bz}
+    streaks.geometry.attributes.position.needsUpdate=true;streaks.material.opacity=clamp(wa*1.6,0,.75)}
+  // surf comes from the real direction of the shore
+  coastT-=dt;if(coastT<0&&audio.ctx&&audio.surf.p&&player){coastT=.5;let cx=0,cz=0;for(let a=0;a<12;a++){const an=a/12*6.28,x=Math.cos(an),z=Math.sin(an);if(heightAt(player.x+x*70,player.z+z*70)<0){cx+=x;cz+=z}}const l=Math.hypot(cx,cz);const[rx,rz]=listenerRight();audio.surf.p.pan.value=l>0?clamp((cx*rx+cz*rz)/l,-1,1)*.85:0}
+}
 
 /* ================= update ================= */
 function moveDeer(d,dx,dz,dt,maxSlope){
@@ -635,27 +733,33 @@ function sheltered(){return PLACES.some(p=>p.type==='shelter'&&Math.hypot(p.x-pl
 function updateNPCs(dt){
   const N=npcs.length,calling=callT>0;nearCount=0;
   for(let i=0;i<N;i++){const d=npcs[i];d.retarget-=dt;if(d.retarget<0){d.retarget=8+Math.random()*14;if(!d.role){d.offA+=(Math.random()-.5)*1.2;}d.look=(Math.random()-.5)*.8}
-    let r=d.offR*(calling&&!d.role?.4:1);const ax=player.x+Math.cos(d.offA)*r,az=player.z+Math.sin(d.offA)*r;
+    let r=d.offR*(calling&&!d.role?.4:1)*(1-.4*(state.storm.brewing||0));const ax=player.x+Math.cos(d.offA)*r,az=player.z+Math.sin(d.offA)*r;
     let dx=ax-d.x,dz=az-d.z,dd=Math.hypot(dx,dz);
     if(dd>500){d.x=ax;d.z=az;d.y=heightAt(ax,az);if(!isLandAt(ax,az)){d.x=player.x;d.z=player.z}dd=0}
-    let sp=dd>45?11:dd>12||(calling&&dd>4)?5.5:dd>2.5?2:0;if(d.type==='calf')sp*=1.05;
+    let sp=dd>45?11:dd>12||(calling&&dd>4)?5.5:dd>2.5?2:0;if(d.type==='calf')sp*=1.05;if(d.role==='mother'&&!calling)sp=dd>160?11:dd>55?4.5:dd>12?1.8:dd>2.5?1.4:0;
     let vx=dd>0?dx/dd*sp:0,vz=dd>0?dz/dd*sp:0;
     for(let j=0;j<N;j++){if(j===i)continue;const o=npcs[j],ex=d.x-o.x,ez=d.z-o.z,e2=ex*ex+ez*ez;if(e2<2.6&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*2.5;vz+=ez/e*2.5}}
     {const ex=d.x-player.x,ez=d.z-player.z,e2=ex*ex+ez*ez;if(e2<2.2&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*3;vz+=ez/e*3}}
     const vs=Math.hypot(vx,vz);
     if(vs>.3){const ok=moveDeer(d,vx,vz,dt,1.3);if(!ok){d.offA+=1+Math.random();d.retarget=3}turnTo(d,Math.atan2(vx,vz),dt,5);d.speed=lerp(d.speed,ok?vs:0,Math.min(1,dt*6))}else d.speed=lerp(d.speed,0,Math.min(1,dt*6));
     d.phase+=dt*d.speed/(.42*d.s);groundDeer(d,dt);
-    d.grazeT-=dt;if(d.grazeT<0)d.grazeT=2+Math.random()*7;const wantG=d.speed<.4&&d.grazeT>1.4;d.g=lerp(d.g,wantG?1:0,Math.min(1,dt*3));
+    d.grazeT-=dt;if(d.grazeT<0)d.grazeT=2+Math.random()*7;const wantG=d.speed<.4&&d.grazeT>1.4&&!((state.storm.brewing||0)>.15);d.g=lerp(d.g,wantG?1:0,Math.min(1,dt*3));
     if(Math.hypot(d.x-player.x,d.z-player.z)<40)nearCount++}
+  herdCallT-=dt;if(herdCallT<0&&N){herdCallT=(3+Math.random()*5)*((state.storm.brewing||0)>0?.45:1);const d=npcs[(Math.random()*N)|0];soundAt(d.x,d.z,'herd',d.type==='calf'?1.9:d.type==='bull'?.8:1,.16)}
+  const fam=(ageYears()<1&&npcs.find(n=>n.role==='mother'))||npcs.find(n=>n.role==='mycalf');momCallT-=dt;momToastT-=dt;
+  if(fam){const fd=Math.hypot(fam.x-player.x,fam.z-player.z);if(fd>18&&momCallT<0){momCallT=3.5;soundAt(fam.x,fam.z,'family',fam.role==='mycalf'?2.1:1.25,.34);
+    if(fd>32&&momToastT<0){momToastT=25;const dir=compass(fam.x-player.x,fam.z-player.z);toast(fam.role==='mother'?`You hear your mother calling from the ${dir}.`:`You hear your calf ${state.myCalfName} bleating from the ${dir}.`)}}}
 }
 function updateWeather(dt){
   const st=state.storm,se=Math.floor(state.t)%4,len=settings.seasonLen;
-  if(se===3){const ft=state.t-3;
+  if(se===3){const ft=state.t-3,lead=50/len;
+    st.brewing=(!st.on&&st.next>ft&&st.next-ft<lead)?1-(st.next-ft)/lead:0;
+    if(st.brewing>0&&!st.restless){st.restless=true;toast('The herd grows restless. Heads keep turning to the north.')}
     if(!st.on&&ft>st.next-12/len&&!st.warned){st.warned=true;toast('The wind is rising from the north, and the light has gone grey. A storm is coming. Find shelter.')}
     if(!st.on&&ft>st.next){st.on=true;st.dur=(.18+Math.random()*.08);st.start=ft;st.exposed=0;st.total=0}
-    if(st.on){st.total+=dt;if(!sheltered())st.exposed+=dt;if(ft>st.start+st.dur){st.on=false;st.warned=false;st.next=ft+.2+Math.random()*.25;
+    if(st.on){st.total+=dt;if(!sheltered())st.exposed+=dt;if(ft>st.start+st.dur){st.on=false;st.warned=false;st.restless=false;st.next=ft+.2+Math.random()*.25;
       if(st.exposed>st.total*.5){state.cond=Math.max(.05,state.cond-.04);toast('The storm passes. The herd stood exposed in the open and lost strength.')}else toast('The storm passes. Sheltering kept the herd’s strength up.')}}
-  }else{st.on=false;st.warned=false}
+  }else{st.on=false;st.warned=false;st.brewing=0;st.restless=false}
   st.level=lerp(st.level,st.on?1:0,Math.min(1,dt*.5));
 }
 function updateDiscoveries(){
@@ -682,7 +786,7 @@ function updateLook(dt){
   blendC(LOOK.top,t,skyMat.uniforms.top.value);blendC(LOOK.hor,t,skyMat.uniforms.hor.value);
   const grey=_col.set(0x9aa3a8);skyMat.uniforms.top.value.lerp(grey,storm*.8);skyMat.uniforms.hor.value.lerp(grey,storm*.7);
   scene.fog.color.copy(skyMat.uniforms.hor.value);
-  const winterHaze=snowSeason(t)>.5?.75:1;scene.fog.near=state&&!$('hud').hidden?lerp(140,18,storm):2000;scene.fog.far=state&&!$('hud').hidden?lerp(1900*winterHaze,120,storm):9000;
+  const winterHaze=(snowSeason(t)>.5?.75:1)*(1+senseAmt*.9);scene.fog.near=state&&!$('hud').hidden?lerp(140,18,storm):2000;scene.fog.far=state&&!$('hud').hidden?lerp(1900*winterHaze,120,storm):9000;
   blendC(LOOK.sunC,t,sun.color);sun.intensity=blendN(LOOK.sunI,t)*(1-storm*.6);const el=blendN(LOOK.elev,t);
   blendC(LOOK.hemiS,t,hemi.color);blendC(LOOK.hemiG,t,hemi.groundColor);blendC(LOOK.seaC,t,sea.material.color);
   const c=state&&player?player:{x:0,y:0,z:0};const sd=new THREE.Vector3(Math.cos(.8)*Math.cos(el),Math.sin(el),Math.sin(.8)*Math.cos(el));
@@ -693,7 +797,7 @@ function updateLook(dt){
   // snowfall
   const snowing=state&&!$('hud').hidden?clamp((t>=2.85&&t<4?.35:t<.35?.2:0)+storm,0,1):0;snow.visible=snowing>.01;
   if(snow.visible){const a=snow.geometry.attributes.position.array,n=Math.floor(3000*(settings.reduced?.4:1)*snowing),wind=1.5+storm*14;snow.geometry.setDrawRange(0,n);for(let i=0;i<n;i++){a[i*3+1]-=dt*(2.2+storm*3);a[i*3]+=dt*wind*.9;a[i*3+2]+=dt*wind*.4;if(a[i*3+1]<0){a[i*3+1]=40;a[i*3]=(Math.random()-.5)*90;a[i*3+2]=(Math.random()-.5)*90}if(a[i*3]>45)a[i*3]-=90}snow.geometry.attributes.position.needsUpdate=true;snow.position.set(camera.position.x,camera.position.y-14,camera.position.z)}
-  if(audio.ctx){const wv=settings.sound?(.05+.16*(t>=2.5||t<.3?1:.4)+.5*storm):0;audio.wind.g.gain.value=lerp(audio.wind.g.gain.value,wv,.05);audio.wind.f.frequency.value=420+storm*500+Math.sin(performance.now()/2300)*120;
+  if(audio.ctx){const wv=settings.sound?(.05+.16*(t>=2.5||t<.3?1:.4)+.5*storm)*(1-.55*senseAmt):0;audio.wind.g.gain.value=lerp(audio.wind.g.gain.value,wv,.05);audio.wind.f.frequency.value=420+storm*500+Math.sin(performance.now()/2300)*120;
     let coast=0;if(player){for(let a=0;a<8;a++){const an=a/8*6.28;if(heightAt(player.x+Math.cos(an)*60,player.z+Math.sin(an)*60)<0)coast++}}audio.surf.g.gain.value=lerp(audio.surf.g.gain.value,settings.sound&&state?coast/8*.35:0,.05)}
 }
 function blendSedge(t){const[a,b,f]=sBlend(t);return[0,1,2].map(i=>lerp(LOOK.sedge[a][i],LOOK.sedge[b][i],f))}
@@ -752,15 +856,17 @@ function openTitle(){
   on('bCont',()=>{initAudio();if(loadGame())beginPlay();else toast('That save could not be read. Start a new journey instead.')});
   on('bHelp',()=>openHelp(false));on('bSet',()=>openSettings(()=>openTitle()));
 }
-function beginPlay(){$('screen').hidden=true;$('hud').hidden=false;paused=false;cam.yaw=player.yaw+Math.PI;camera.position.set(player.x,player.y+40,player.z+40);canvas.focus();recolor()}
+function beginPlay(){senseHeld=false;senseToggle=false;senseAmt=0;$('screen').hidden=true;$('hud').hidden=false;paused=false;cam.yaw=player.yaw+Math.PI;camera.position.set(player.x,player.y+40,player.z+40);canvas.focus();recolor()}
 function openHelp(inGame){
   openScreen(`<h2>How to play</h2>
   <p>Lead your herd across St. Matthew Island through the seasons. Grazing wears the lichen down, and lichen grows back slowly. Where you take the herd, and how large it grows, decides whether the island can feed it through a hard winter.</p>
   <h3>Controls</h3>
   <div class="keys"><kbd>W A S D</kbd><span>Walk (or the arrow keys)</span><kbd>Shift</kbd><span>Run (hold, or toggle in Settings)</span><kbd>Click / tap ground</kbd><span>Walk to that spot; click the map to travel far</span><kbd>Drag</kbd><span>Turn the camera; scroll or pinch to zoom; Z and C also turn it</span>
-  <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Sniff: shows how rich the ground is nearby and where better food lies</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map</span><kbd>Esc</kbd><span>Pause</span></div>
+  <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Senses (hold): scent trails, sound ripples, weather feeling and remembered ground</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map</span><kbd>Esc</kbd><span>Pause</span></div>
   <h3>What the colours mean</h3>
   <p>Pale cream ground is healthy lichen. Dark brown patches are lichen that has been grazed away. In winter, snow hides everything and the herd must dig. Sniff (F) to sense what is underneath.</p>
+  <h3>Your senses</h3>
+  <p>Hold F, or the Senses button, to sense the island the way a reindeer does. <b>Smell</b>: drifting scent trails lead to food (pale green), water (blue) and family (orange). <b>Hearing</b>: calls come from their real direction, and each one leaves a ripple on the ground. <b>Weather</b>: you feel storms and hard winters coming before they arrive. <b>Memory</b>: ground you know glows gold; ground the herd has eaten down looks grey and tired.</p>
   <h3>Generations</h3>
   <p>From age three your calf is born each spring. When you are ready, continue the journey as your daughter. Places you discovered stay on the herd’s map, and your old routes show as dashed lines.</p>
   <div class="row"><button class="btn primary" id="bBack">${inGame?'Back to the island':'Back'}</button></div>`,true,inGame?null:()=>openTitle());
@@ -771,7 +877,9 @@ function openSettings(back){
   const s=settings;
   openScreen(`<h2>Settings</h2><div class="settings">
   <div class="setting"><span>How hardship is shown</span>${segHTML('sTone',[['gentle','Gentle'],['realistic','Realistic']],s.tone)}<small>Gentle says animals “did not return”. Realistic names starvation and death plainly, without graphic images.</small></div>
-  <div class="setting"><span>Season length</span>${segHTML('sLen',[[60,'1 min'],[120,'2 min'],[240,'4 min']],s.seasonLen)}<small>Real minutes per season. Shorter seasons show long-term change sooner.</small></div>
+  <div class="setting"><span>Season length</span>${segHTML('sLen',[[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']],s.seasonLen)}<small>Real minutes per season. Shorter seasons show long-term change sooner.</small></div>
+  <div class="setting"><span>Senses button</span>${segHTML('sSense',[['false','Hold'],['true','Tap to switch on/off']],s.senseToggle)}<small>Tap mode lets you keep your senses open without holding a key.</small></div>
+  <div class="setting"><span>Show sounds as ripples</span>${segHTML('sShow',[['false','Only with senses'],['true','Always']],s.showSounds)}<small>Draws a ripple wherever a reindeer calls. Helps players who are deaf or hard of hearing, or playing with sound off.</small></div>
   <div class="setting"><span>Running</span>${segHTML('sRun',[['false','Hold Shift'],['true','Shift toggles']],s.runToggle)}</div>
   <div class="setting"><span>Click or tap to walk</span>${segHTML('sTap',[['true','On'],['false','Off']],s.tapMove)}<small>Lets you play with a mouse or one finger only.</small></div>
   <div class="setting"><span>Camera follows behind you</span>${segHTML('sAuto',[['true','On'],['false','Off']],s.autoCam)}</div>
@@ -785,7 +893,7 @@ function openSettings(back){
   </div><div class="row"><button class="btn primary" id="bDone">Done</button></div>`,true,back);
   const bindSeg=(id,key,conv)=>$(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[key]=conv(b.dataset.v);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));saveSettings()}));
   const bool=v=>v==='true',num=v=>+v,str=v=>v;
-  bindSeg('sTone','tone',str);bindSeg('sLen','seasonLen',num);bindSeg('sRun','runToggle',bool);bindSeg('sTap','tapMove',bool);bindSeg('sAuto','autoCam',bool);bindSeg('sCam','camSens',num);bindSeg('sUI','uiScale',num);bindSeg('sHC','contrast',bool);bindSeg('sRM','reduced',bool);bindSeg('sSnd','sound',bool);bindSeg('sHW','histWinters',bool);bindSeg('sHN','histNotes',bool);
+  bindSeg('sTone','tone',str);bindSeg('sSense','senseToggle',bool);bindSeg('sShow','showSounds',bool);bindSeg('sLen','seasonLen',num);bindSeg('sRun','runToggle',bool);bindSeg('sTap','tapMove',bool);bindSeg('sAuto','autoCam',bool);bindSeg('sCam','camSens',num);bindSeg('sUI','uiScale',num);bindSeg('sHC','contrast',bool);bindSeg('sRM','reduced',bool);bindSeg('sSnd','sound',bool);bindSeg('sHW','histWinters',bool);bindSeg('sHN','histNotes',bool);
   on('bDone',()=>closeScreen());
 }
 function openPause(){if(!state||!$('screen').hidden)return;
@@ -887,8 +995,8 @@ function openEnding(){state.ended=true;const h=state.history,peak=h.reduce((m,e)
 /* ================= save / load ================= */
 function q8(a){let s='';const u=new Uint8Array(landIdx.length);for(let i=0;i<landIdx.length;i++)u[i]=Math.round(clamp(a[landIdx[i]],0,1)*255);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
 function uq8(b,a){const s=atob(b);for(let i=0;i<landIdx.length;i++)a[landIdx[i]]=s.charCodeAt(i)/255}
-function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v1',JSON.stringify(o))}catch(e){}}
-function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
+function saveGame(){if(!state||state.ended)return;try{const o={...state,storm:{...state.storm,on:false,level:0},px:player.x,pz:player.z,pyaw:player.yaw,pe:player.energy,L:q8(L),S:q8(S),MEM:q8(MEM),route:state.route.slice(-400),v:1};localStorage.setItem('stm-save-v1',JSON.stringify(o))}catch(e){}}
+function loadGame(){try{const o=JSON.parse(localStorage.getItem('stm-save-v1'));if(!o||o.v!==1)return false;uq8(o.L,L);uq8(o.S,S);if(o.MEM)uq8(o.MEM,MEM);else MEM.fill(0);const{px,pz,pyaw,pe}=o;delete o.L;delete o.S;delete o.MEM;delete o.px;delete o.pz;delete o.pyaw;delete o.pe;delete o.v;state=o;
   player=mkDeer(px,pz,'calf');player.yaw=pyaw;player.energy=pe;npcs=[];syncHerd(true);placeBands();recolor();rebuildDetail(player.x,player.z);toast(`${SEASONS[Math.floor(state.t)%4]} ${state.year}. Welcome back, ${state.name}.`,'big');return true}catch(e){return false}}
 
 /* ================= main loop ================= */
@@ -901,22 +1009,22 @@ function frame(now){
     state.t+=dt/settings.seasonLen;
     if(Math.floor(state.t)>Math.floor(state.t-dt/settings.seasonLen)||state.t>=4){state.t=Math.min(state.t,Math.floor(state.t-1e-9)+.9999);advanceSeason(false)}
     if(!paused){
-      sniffCD-=dt;callT-=dt;
+      callT-=dt;
       updatePlayer(dt);updateNPCs(dt);updateWeather(dt);
-      tick+=dt;if(tick>.5){tick=0;TRAIL[nearestV(player.x,player.z)]+=1;updateDiscoveries();const st=sedgeTarget(state.t);for(const k of landIdx)S[k]+=(st-S[k])*.02}
+      tick+=dt;if(tick>.5){tick=0;TRAIL[nearestV(player.x,player.z)]+=1;stampMem();updateDiscoveries();const st=sedgeTarget(state.t);for(const k of landIdx)S[k]+=(st-S[k])*.02}
       routeT+=dt;if(routeT>4){routeT=0;state.route.push([Math.round(player.x),Math.round(player.z)]);if(state.route.length>1500)state.route.splice(0,500)}
       colorT+=dt;if(colorT>2){colorT=0;recolor();state.lichenNow=lichenPct()}
       detailTimer-=dt;if(Math.hypot(player.x-detailAt.x,player.z-detailAt.z)>6||detailTimer<0){detailTimer=4;rebuildDetail(player.x,player.z)}
     }
     updateHUD(dt);
   }
-  if(sniffT>0){sniffT-=dt;sniffPts.material.opacity=clamp(sniffT/1.5,0,1)*.95;const a=sniffPts.geometry.attributes.position.array;for(let i=1;i<a.length;i+=3)a[i]+=dt*.25;sniffPts.geometry.attributes.position.needsUpdate=true}else sniffPts.material.opacity=0;
+  if(state&&player)updateSenses(paused?0:dt);sniffPts.material.opacity=senseAmt*.9;sniffPts.visible=senseAmt>.02;
   if(state&&player){beginDeer();drawDeer(player);for(const d of npcs)drawDeer(d);endDeer()}
   updateCamera(dt);sky.position.copy(camera.position);updateLook(dt);
   renderer.render(scene,camera);
 }
 (async function boot(){
-  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();state=null;recolorTitle();applySettings();$('loading').remove();openTitle();requestAnimationFrame(frame)}
+  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();state=null;recolorTitle();applySettings();$('loading').remove();openTitle();requestAnimationFrame(frame)}
   catch(err){$('loading').textContent='The island could not be drawn on this device. Try a recent version of Chrome, Edge, Firefox or Safari.';console.error(err)}
 })();
 function recolorTitle(){const s=state;state={t:1.3,winterType:'normal'};recolor();state=s}
