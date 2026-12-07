@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v6)
+# St. Matthew: A Reindeer's Journey (browser prototype, v7)
 
 **Play:** https://jpilof-cmd.github.io/st-matthew-reindeer-journey/ (GitHub Pages, once enabled)
 
@@ -84,3 +84,8 @@ Simulated results (1945-1976):
 | History mode | ~2,900 | ~80 (real: 42 by 1966) | ~10, dying out |
 | Steward, careless (rich autumns, never moving) | ~2,700 | ~1,150 | crashed again (~300) |
 | Steward, adaptive (rich autumns while small, lean as it nears 1,600, moving) | ~1,650 | ~1,600 | ~1,550, lichen 64% |
+
+## Period documentary look (v7)
+Replaces the watercolour look. The scene is rendered with realistic colours, then passed through a 1960s-70s 16mm colour-film shader (`buildPost` / `renderFrame`): soft optics, halation, film contrast curve, slightly muted colour with warm highlights and cool shadows, lifted blacks, vignette, grain, dust, gate weave, flicker and optional TV scanlines. Season changes show documentary title cards. Menus use dark 1970s TV panels.
+- Realism: textured and bump-mapped tundra (High detail), grass blades, basalt rocks, overcast cloud layer, dark Bering Sea with moving ripples, real seasonal tundra colours (olive summer, golden-russet autumn, white winter), reindeer with darker legs, pale belly, white rump and mane, velvet antlers in summer and polished in autumn.
+- Settings: Picture detail (High/Medium/Low), Film grain and flicker, TV scanlines, Documentary title cards. Detail steps down automatically if the game runs below about 22 frames per second. A class link's "Lighter" picture option sets Medium detail and turns film effects off.
