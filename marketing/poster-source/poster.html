@@ -18,12 +18,12 @@ html,body{width:1080px;height:1350px;background:var(--ink);overflow:hidden}
 .eyebrow{font-family:Jost;font-weight:500;font-size:19px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
 h1{white-space:nowrap;font-family:Jost;font-weight:600;font-size:104px;line-height:.95;letter-spacing:.05em;text-transform:uppercase;margin-top:16px;text-shadow:0 3px 18px rgba(0,0,0,.55)}
 h1 em{display:block;font-style:italic;font-weight:400;text-transform:none;letter-spacing:.01em;font-size:46px;color:var(--amber);margin-top:10px;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9)}
-.logo{position:absolute;right:0;top:0;width:190px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.logo .mark{width:150px;height:150px;display:grid;place-items:center}
+.logo{flex:0 0 auto;width:178px;align-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.logo .mark{width:132px;height:132px;display:grid;place-items:center}
 .logo .mark:empty{display:none}
-.logo .mark img{max-width:100%;max-height:100%}
-.logo .org{font-family:Jost;font-weight:500;font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);line-height:1.35;text-shadow:0 2px 8px rgba(0,0,0,.8)}
-.logo .org b{display:block;color:var(--cream);font-weight:600;letter-spacing:.12em;font-size:19px}
+.logo .mark img{max-width:100%;max-height:100%;filter:drop-shadow(0 0 6px rgba(224,138,60,.45)) drop-shadow(0 2px 10px rgba(0,0,0,.6))}
+.logo .org{font-family:Jost;font-weight:500;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);line-height:1.35;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.logo .org b{display:block;color:var(--cream);font-weight:600;letter-spacing:.1em;font-size:16px}
 .bar{width:84px;height:3px;background:var(--amber);margin-top:18px}
 .bottom{position:absolute;left:64px;right:64px;top:600px}
 .hook{font-family:Jost;font-weight:500;font-size:28px;line-height:1.24;max-width:930px}
@@ -34,7 +34,7 @@ h1 em{display:block;font-style:italic;font-weight:400;text-transform:none;letter
 .col li{font-size:20px;line-height:1.26;padding:3px 0 3px 18px;position:relative;color:#ece3d1}
 .col li::before{content:"";position:absolute;left:0;top:14px;width:7px;height:7px;background:var(--amber);transform:rotate(45deg)}
 .col li b{color:var(--cream);font-weight:600}
-.foot{position:absolute;left:64px;right:64px;bottom:52px;display:flex;align-items:center;gap:30px}
+.foot{position:absolute;left:64px;right:64px;bottom:46px;display:flex;align-items:center;gap:28px;padding-top:22px;border-top:1px solid rgba(231,199,154,.22)}
 .qr{width:178px;height:178px;background:var(--cream);padding:8px;border-radius:6px;flex:0 0 auto}
 .qr img{width:100%;height:100%;display:block;image-rendering:pixelated}
 .cta{flex:1;min-width:0}
@@ -42,7 +42,7 @@ h1 em{display:block;font-style:italic;font-weight:400;text-transform:none;letter
 .cta .scan span{color:var(--amber)}
 .cta .url{font-size:23px;color:var(--sea);margin-top:6px;letter-spacing:.01em}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.chip{font-size:17px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:6px 12px;border:1px solid rgba(244,236,220,.35);border-radius:999px;color:var(--cream)}
+.chip{font-size:15px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:6px 12px;border:1px solid rgba(244,236,220,.35);border-radius:999px;color:var(--cream)}
 </style></head>
 <body><div class="poster">
   <div class="bg"></div><div class="shade"></div><div class="grain"></div><div class="vig"></div>
@@ -52,7 +52,6 @@ h1 em{display:block;font-style:italic;font-weight:400;text-transform:none;letter
       <h1>St. Matthew<em>A Reindeer’s Journey</em></h1>
       <div class="bar"></div>
     </div>
-    <div class="logo"><div class="mark"><img src="logo.png" alt="ESCP Foundation logo" onerror="this.remove()"></div><div class="org">An<b>ESCP Foundation</b>project</div></div>
   </div>
   <div class="bottom">
     <p class="hook">In 1944, 29 reindeer were left on a remote island with no predators. By 1963 there were <b>about 6,000</b>. By 1966, only <b>42</b>. Play as a reindeer calf on the real island and find out: can you keep the herd <b>and</b> the land in balance?</p>
@@ -86,5 +85,6 @@ h1 em{display:block;font-style:italic;font-weight:400;text-transform:none;letter
       <div class="url">jpilof-cmd.github.io/st-matthew-reindeer-journey</div>
       <div class="chips"><span class="chip">No sign-in</span><span class="chip">No student data collected</span><span class="chip">Chromebooks &amp; tablets</span></div>
     </div>
+    <div class="logo"><div class="mark"><img src="logo.png" alt="ESCP Foundation logo" onerror="this.remove()"></div><div class="org">An<b>ESCP Foundation</b>project</div></div>
   </div>
 </div></body></html>
