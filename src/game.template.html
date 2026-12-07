@@ -171,6 +171,7 @@ details.ans p{font-size:1em;margin:4px 0}
   #senseCard h4{display:none}
   #hud.sensing #toasts{top:auto;bottom:calc(262px + env(safe-area-inset-bottom,0px))}
   #hud.sensing #toasts .toast:not(:last-child){display:none}
+  #toasts .toast:nth-last-child(n+3){display:none}
 }
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 @media (pointer:coarse){.act kbd{display:none}}
@@ -874,8 +875,8 @@ $('btnPause').addEventListener('click',()=>openPause());
 $('minimap').addEventListener('click',e=>{if(!state||paused)return;const r=e.target.getBoundingClientRect();const i=(e.clientX-r.left)/r.width*(GX-1),j=(e.clientY-r.top)/r.height*(GY-1);const x=(PX0+i*STEP-CX)*SC,z=(PY0+j*STEP-CZ)*SC,y=heightAt(x,z);if(y>.25){player.target={x,z,y};marker.position.set(x,y+.08,z);marker.visible=true;toast('Walking toward the spot you chose on the map.')}else toast('That spot is open water. Pick a place on land.')});
 
 /* ================= toasts & prompt ================= */
-let tcTimer=0;function titleCard(main,sub){const el=$('titlecard');if(!el)return;$('tcMain').textContent=main;$('tcSub').textContent=sub||'St. Matthew Island · Bering Sea';el.classList.add('on');clearTimeout(tcTimer);tcTimer=setTimeout(()=>el.classList.remove('on'),settings.titles===false?0:3300)}
-function toast(msg,cls){const el=document.createElement('div');el.className='toast panel '+(cls||'');el.textContent=msg;const box=$('toasts');box.appendChild(el);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>el.remove(),cls==='big'?3200:6500)}
+let tcTimer=0,tcOn=false;const tcHeld=[];function titleCard(main,sub){const el=$('titlecard');if(!el)return;$('tcMain').textContent=main;$('tcSub').textContent=sub||'St. Matthew Island · Bering Sea';if(settings.titles===false)return;tcOn=true;el.classList.add('on');clearTimeout(tcTimer);tcTimer=setTimeout(()=>{el.classList.remove('on');tcOn=false;const q=tcHeld.splice(0);q.forEach((m,i)=>setTimeout(()=>toast(m[0],m[1]),250+i*350))},3300)}
+function toast(msg,cls){if(tcOn&&cls!=='big'){tcHeld.push([msg,cls]);return}const el=document.createElement('div');el.className='toast panel '+(cls||'');el.textContent=msg;const box=$('toasts');box.appendChild(el);while(box.children.length>4)box.firstChild.remove();setTimeout(()=>el.remove(),cls==='big'?3200:6500)}
 
 /* ================= actions ================= */
 let callT=0;
