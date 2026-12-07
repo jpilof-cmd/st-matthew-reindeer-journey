@@ -67,7 +67,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .act:hover{border-color:var(--lichen)}
 .act.on{background:var(--wash);border-color:var(--lichen)}
 #prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:6px 12px;font-weight:600;pointer-events:none}
-#toasts{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;gap:6px;width:min(460px,calc(100vw - 32px - 2*min(300px,60vw)));pointer-events:none;justify-items:center}
+#compass{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(380px,calc(100vw - 2*min(300px,60vw) - 40px));padding:4px 10px 6px;text-align:center;pointer-events:none!important}
+#compassCv{display:block;width:100%;height:auto;aspect-ratio:720/64}
+#compassTxt{font-family:var(--font-display);font-weight:500;font-size:.95em;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);margin-top:2px}
+#compassTxt b{color:var(--rust);font-weight:600}
+#toasts{position:absolute;top:calc(96px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;gap:6px;width:min(460px,calc(100vw - 32px - 2*min(300px,60vw)));pointer-events:none;justify-items:center}
 .toast{padding:8px 14px;font-size:1.02em;line-height:1.35;text-align:center;animation:tin .35s ease-out}
 .toast.big{font-family:var(--font-display);font-size:1.6em;font-weight:600;padding:10px 20px}
 #titlecard{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5;opacity:0;transition:opacity .9s ease}
@@ -161,8 +165,9 @@ details.ans p{font-size:1em;margin:4px 0}
   #prompt{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   .act{min-width:54px;padding:6px 8px 5px}
   .hud-tl{min-width:0}
-  #toasts{top:calc(118px + env(safe-area-inset-top,0px));width:calc(100vw - 32px)}
-  #senseCard{top:calc(118px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));width:auto;font-size:.86em;gap:5px;padding:8px 12px}
+  #compass{top:calc(116px + env(safe-area-inset-top,0px));width:min(340px,calc(100vw - 24px))}
+  #toasts{top:calc(196px + env(safe-area-inset-top,0px));width:calc(100vw - 32px)}
+  #senseCard{top:calc(196px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));width:auto;font-size:.86em;gap:5px;padding:8px 12px}
   #senseCard h4{display:none}
   #hud.sensing #toasts{top:auto;bottom:calc(262px + env(safe-area-inset-bottom,0px))}
   #hud.sensing #toasts .toast:not(:last-child){display:none}
@@ -182,6 +187,7 @@ details.ans p{font-size:1em;margin:4px 0}
     <div class="season"><span id="hudSeason">Spring 1945</span><span id="hudWeather"></span></div>
     <div class="sbar" aria-hidden="true"><i id="hudSeasonBar"></i></div>
   </div>
+  <div id="compass" class="panel" role="img" aria-label="Compass"><canvas id="compassCv" width="720" height="64"></canvas><div id="compassTxt"></div></div>
   <div class="hud-tr">
     <button class="iconbtn" id="btnPause" aria-label="Pause and open the menu">Menu</button>
   </div>
@@ -873,6 +879,22 @@ function toast(msg,cls){const el=document.createElement('div');el.className='toa
 
 /* ================= actions ================= */
 let callT=0;
+const DIRS=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'];
+function bearing(dx,dz){return((Math.atan2(dx,-dz)*180/Math.PI)%360+360)%360}
+let compassLabel='';
+function updateCompass(){const cv=$('compassCv');if(!cv||!player)return;const g=cv.getContext('2d'),W=cv.width,H=cv.height,css=getComputedStyle(document.documentElement);
+  const fg=css.getPropertyValue('--fg').trim()||'#efe7d8',mut=css.getPropertyValue('--muted').trim()||'#b3a68f',amb=css.getPropertyValue('--rust').trim()||'#e08a3c';
+  const face=bearing(-Math.sin(cam.yaw),-Math.cos(cam.yaw)),moving=player.speed>.6,travel=bearing(Math.sin(player.yaw),Math.cos(player.yaw)),ppd=W/180;
+  const rel=a=>{let d=a-face;d=((d+540)%360)-180;return d};
+  g.clearRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
+  for(let a=0;a<360;a+=15){const d=rel(a);if(Math.abs(d)>92)continue;const x=W/2+d*ppd,major=a%45===0,fade=1-smooth(60,92,Math.abs(d));g.globalAlpha=fade;
+    if(major){const lab=['N','NE','E','SE','S','SW','W','NW'][a/45];g.fillStyle=a===0?amb:fg;g.font=`${a%90===0?700:500} ${a%90===0?30:22}px "Jost","Futura",sans-serif`;g.fillText(lab,x,H*.62)}
+    else{g.strokeStyle=mut;g.lineWidth=2;g.beginPath();g.moveTo(x,H*.5);g.lineTo(x,H*.78);g.stroke()}}
+  g.globalAlpha=1;g.fillStyle=fg;g.beginPath();g.moveTo(W/2-9,2);g.lineTo(W/2+9,2);g.lineTo(W/2,14);g.closePath();g.fill();
+  if(moving){let d=rel(travel),x=W/2+clamp(d,-86,86)*ppd;g.fillStyle=amb;g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=2;g.beginPath();
+    if(Math.abs(d)<=86){g.moveTo(x,H-14);g.lineTo(x+9,H-5);g.lineTo(x,H+4);g.lineTo(x-9,H-5)}else{const sgn=Math.sign(d);g.moveTo(x+sgn*10,H-8);g.lineTo(x-sgn*6,H-16);g.lineTo(x-sgn*6,H)}g.closePath();g.fill();g.stroke()}
+  const name=DIRS[Math.round((moving?travel:face)/45)%8],label=(moving?'Heading ':'Facing ')+name;
+  if(label!==compassLabel){compassLabel=label;$('compassTxt').innerHTML=(moving?'Heading <b>':'Facing <b>')+name+'</b>';$('compass').setAttribute('aria-label','Compass: '+label)}}
 function compass(dx,dz){const a=Math.atan2(dx,-dz);const n=['north','northeast','east','southeast','south','southwest','west','northwest'];return n[((Math.round(a/(Math.PI/4))%8)+8)%8]}
 function foodAt(k,se){const lf=se===3?WINTERS[state.winterType].access:LF[se];if(se===2&&state.t<2)return .45*.6*SMAX[k]+.16*LMAX[k]*L[k];return SF[se]*S[k]*SMAX[k]+lf*L[k]*LMAX[k]*(se===3?2.5*WACC[k]:1)}
 function refreshFoodPts(){const se=Math.floor(state.t)%4;
@@ -1152,7 +1174,7 @@ function openHelp(inGame){
   <p>Lead your herd across St. Matthew Island through the seasons. Grazing wears the lichen down, and lichen grows back slowly. Where you take the herd, and how large it grows, decides whether the island can feed it through a hard winter.</p>
   <h3>Controls</h3>
   <div class="keys"><kbd>W A S D</kbd><span>Walk (or the arrow keys)</span><kbd>Shift</kbd><span>Run (hold, or toggle in Settings)</span><kbd>Click / tap ground</kbd><span>Walk to that spot; click the map to travel far</span><kbd>Drag</kbd><span>Turn the camera; scroll or pinch to zoom; Z and C also turn it</span>
-  <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Senses (hold): scent trails, sound ripples, weather feeling and remembered ground</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map</span><kbd>Esc</kbd><span>Pause</span></div>
+  <kbd>E</kbd><span>Graze, nurse (as a calf, beside your mother) or drink at a lake</span><kbd>F</kbd><span>Senses (hold): scent trails, sound ripples, weather feeling and remembered ground</span><kbd>Q</kbd><span>Call the herd to gather around you</span><kbd>R</kbd><span>Rest until the next season</span><kbd>M</kbd><span>Open the herd’s memory map. The compass at the top shows which way you are facing; the amber diamond shows which way you are walking.</span><kbd>Esc</kbd><span>Pause</span></div>
   <h3>What the colours mean</h3>
   <p>Pale cream ground is healthy lichen. Dark brown patches are lichen that has been grazed away. In winter, snow hides everything and the herd must dig. Sniff (F) to sense what is underneath.</p>
   <h3>The island</h3>
@@ -1477,7 +1499,7 @@ function frame(now){
       colorT+=dt;if(colorT>2){colorT=0;recolor();state.lichenNow=lichenPct()}
       detailTimer-=dt;if(Math.hypot(player.x-detailAt.x,player.z-detailAt.z)>6||detailTimer<0){detailTimer=4;rebuildDetail(player.x,player.z)}
     }
-    updateHUD(dt);
+    updateHUD(dt);updateCompass();
   }
   if(state&&player)updateSenses(paused?0:dt);sniffPts.material.opacity=senseAmt*.9;sniffPts.visible=senseAmt>.02;
   if(state&&player){beginDeer();if(RD.ready)drawHerdModels(paused?0:dt);else{drawDeer(player);for(const d of npcs)drawDeer(d)}endDeer();updateStation(dt);if(!paused)updateWildlife(dt)}
