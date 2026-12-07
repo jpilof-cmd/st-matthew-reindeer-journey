@@ -214,7 +214,10 @@ details.ans p{font-size:1em;margin:4px 0}
 <div id="screen" class="screen" hidden><div class="card" id="card"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>if(!window.THREE&&location.hostname.endsWith('github.io'))document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script>if(!window.THREE)document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>if(window.THREE&&!THREE.GLTFLoader)document.write('<script src="vendor/GLTFLoader.js"><\/script>');if(window.THREE&&!THREE.SkeletonUtils)document.write('<script src="vendor/SkeletonUtils.js"><\/script>')</script>
 <script>
 'use strict';
 /* ================= constants & helpers ================= */
@@ -512,6 +515,42 @@ function drawDeer(d){
 }
 function beginDeer(){for(const k in PART)cnt[k]=0}
 function endDeer(){for(const k in PART){const m=PART[k];m.count=cnt[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+
+
+/* ================= animated reindeer models (Quaternius "Ultimate Animated Animals", CC0) ================= */
+const RD={ready:false,src:{},live:new Set()};
+const CREAM=new THREE.Color(.86,.83,.76),TAN=new THREE.Color(.66,.52,.38);
+function loadReindeer(){if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;const ld=new THREE.GLTFLoader();
+  const get=n=>new Promise((res,rej)=>ld.load('models/'+n+'.glb',res,undefined,rej));
+  Promise.all([get('reindeer'),get('calf')]).then(([a,b])=>{RD.src.adult=a;RD.src.calf=b;RD.ready=true}).catch(e=>console.warn('Reindeer models unavailable; using simple shapes.',e))}
+function rdMake(kind){const g=RD.src[kind],o=THREE.SkeletonUtils.clone(g.scene),mats={main:[],light:[],horn:[]};let horns=null,hornMesh=null;
+  o.traverse(n=>{if(n.name==='Stag_Horns')horns=n;if(!n.isMesh)return;n.castShadow=det().shadow>0;n.frustumCulled=false;
+    n.geometry.computeBoundingBox();const isHorn=kind==='adult'&&n.geometry.boundingBox.max.y<2;if(isHorn)hornMesh=n;
+    const list=Array.isArray(n.material)?n.material:[n.material];
+    const cl=list.map(m=>{const c=new THREE.MeshLambertMaterial({color:m.color.clone(),skinning:!!n.isSkinnedMesh});const nm=m.name||'';
+      if(isHorn)mats.horn.push(c);else if(nm==='Material'||nm==='Main')mats.main.push(c);else if(nm==='Material.003'||nm==='Main_Light')mats.light.push(c);
+      else if(nm==='Material.001'||nm==='Hooves')c.color.setRGB(.09,.075,.065);return c});
+    n.material=Array.isArray(n.material)?cl:cl[0]});
+  const mixer=new THREE.AnimationMixer(o),act={};for(const c of g.animations)act[c.name]=mixer.clipAction(c);
+  scene.add(o);return{o,mixer,act,cur:null,mats,horns,hornMesh,kind,acc:0,alt:Math.random()<.4}}
+function rdFree(d){if(!d.rd)return;scene.remove(d.rd.o);d.rd.mixer.stopAllAction();d.rd=null;RD.live.delete(d)}
+function rdUpdate(d,dt,isPlayer){
+  const kind=(isPlayer?ageYears()<1:d.type==='calf')?'calf':'adult';
+  if(d.rd&&d.rd.kind!==kind)rdFree(d);
+  if(!d.rd){d.rd=rdMake(kind);RD.live.add(d)}
+  const r=d.rd,k=.38*d.s*(kind==='calf'?1.55:1);
+  r.o.position.set(d.x,d.y,d.z);r.o.rotation.set(d.pitch||0,d.yaw,0,'YXZ');r.o.scale.set(k*1.1,k*.95,k);
+  for(const m of r.mats.main)m.color.copy(d.coat);for(const m of r.mats.light)m.color.copy(kind==='calf'?TAN:CREAM);
+  const inAutumn=state&&state.t>2.2&&state.t<3.3;for(const m of r.mats.horn)m.color.copy(inAutumn?BONE:VELVET);
+  if(!isPlayer&&state){const t=state.t,seasonal=t<.25?.15:Math.min(1,.15+(t-.25)/1.4),ag=d.age||3;let an=ag<.35?0:Math.min(1,.28+.3*ag)*seasonal;if(d.type==='bull'){an*=1.45;if(t>2.85)an=0}d.antler=an}
+  if(r.horns){const a=Math.max(.001,d.antler*(d.type==='bull'?1.1:.7));r.horns.scale.setScalar(a)}
+  if(r.hornMesh)r.hornMesh.visible=d.antler>.03;
+  const sp=d.speed,run=sp>7*d.s,name=run?'Gallop':sp>.35?'Walk':d.g>.5?'Eating':(r.alt?'Idle_Headlow':'Idle');
+  if(name!==r.cur){const a=r.act[name];if(a){if(r.cur&&r.act[r.cur])r.act[r.cur].fadeOut(.3);a.reset().fadeIn(.3).play();r.cur=name}}
+  if(r.act.Walk)r.act.Walk.timeScale=clamp(sp/(2.4*d.s),.5,1.7);if(r.act.Gallop)r.act.Gallop.timeScale=clamp(sp/(10*d.s),.7,1.4);
+  const far=Math.hypot(d.x-camera.position.x,d.z-camera.position.z)>140;r.acc+=dt;if(!far||Math.random()<.34){r.mixer.update(r.acc);r.acc=0}
+}
+function drawHerdModels(dt){const keep=new Set([player,...npcs]);rdUpdate(player,dt,true);for(const d of npcs)rdUpdate(d,dt,false);for(const d of[...RD.live])if(!keep.has(d))rdFree(d)}
 
 /* distant bands, sea ice, ground detail */
 let flowers,bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts;
@@ -1158,7 +1197,7 @@ function openSettings(back){
 function openPause(){if(!state||!$('screen').hidden)return;
   openScreen(`<h2>Paused</h2><p>${esc(state.name)}, ${ageWord(ageYears()).toLowerCase()}. ${SEASONS[Math.floor(state.t)%4]} ${state.year}. Your journey is saved at the start of each season.</p>
   <div class="row"><button class="btn primary" id="bRes">Resume</button><button class="btn" id="bMapP">Herd memory map</button><button class="btn" id="bSetP">Settings</button><button class="btn" id="bHelpP">How to play</button><button class="btn" id="bQuit">Back to title</button></div>`,true);
-  on('bRes',closeScreen);on('bMapP',()=>{$('screen').hidden=true;openMap()});on('bSetP',()=>openSettings());on('bHelpP',()=>openHelp(true));on('bQuit',()=>{saveGame();state=null;openTitle()});
+  on('bRes',closeScreen);on('bMapP',()=>{$('screen').hidden=true;openMap()});on('bSetP',()=>openSettings());on('bHelpP',()=>openHelp(true));on('bQuit',()=>{saveGame();for(const d of[...RD.live])rdFree(d);state=null;openTitle()});
 }
 let mapView='places';
 function drawLichenMap(cv){const g=cv.getContext('2d'),c=document.createElement('canvas');c.width=GX;c.height=GY;const x=c.getContext('2d'),img=x.createImageData(GX,GY);
@@ -1441,12 +1480,12 @@ function frame(now){
     updateHUD(dt);
   }
   if(state&&player)updateSenses(paused?0:dt);sniffPts.material.opacity=senseAmt*.9;sniffPts.visible=senseAmt>.02;
-  if(state&&player){beginDeer();drawDeer(player);for(const d of npcs)drawDeer(d);endDeer();updateStation(dt);if(!paused)updateWildlife(dt)}
+  if(state&&player){beginDeer();if(RD.ready)drawHerdModels(paused?0:dt);else{drawDeer(player);for(const d of npcs)drawDeer(d)}endDeer();updateStation(dt);if(!paused)updateWildlife(dt)}
   updateCamera(dt);sky.position.copy(camera.position);clouds.position.x=camera.position.x;clouds.position.z=camera.position.z;cloudTex.offset.set(now/1000*.0015-camera.position.x/26000*4,now/1000*.0006-camera.position.z/26000*4);if(sea.material.bumpMap)waveTex.offset.set(now/1000*.004,now/1000*.0025);updateLook(dt);watchSpeed(dt);
   renderFrame();
 }
 (async function boot(){
-  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();buildStreams();buildStation();buildWildlife();try{buildPost()}catch(e){settings.film=false;settings.scanlines=false;console.warn(e)}$('minimap').width=GX;$('minimap').height=GY;state=null;recolorTitle();applySettings();$('loading').remove();CLS=parseClass(location.hash);if(CLS&&CLS.wc===false&&!settings.detailChosen){settings.detail='medium';settings.film=false;applyDetail(false)}openTitle();
+  try{await loadTerrain();buildTerrain();buildDeerParts();buildExtras();buildSnow();buildSenses();buildStreams();buildStation();buildWildlife();loadReindeer();try{buildPost()}catch(e){settings.film=false;settings.scanlines=false;console.warn(e)}$('minimap').width=GX;$('minimap').height=GY;state=null;recolorTitle();applySettings();$('loading').remove();CLS=parseClass(location.hash);if(CLS&&CLS.wc===false&&!settings.detailChosen){settings.detail='medium';settings.film=false;applyDetail(false)}openTitle();
   addEventListener('hashchange',()=>{const c=parseClass(location.hash);if(c&&!state){CLS=c;openTitle()}});requestAnimationFrame(frame)}
   catch(err){$('loading').textContent='The island could not be drawn on this device. Try a recent version of Chrome, Edge, Firefox or Safari.';console.error(err)}
 })();

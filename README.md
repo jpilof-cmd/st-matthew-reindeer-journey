@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v7)
+# St. Matthew: A Reindeer's Journey (browser prototype, v8)
 
 **Play:** https://jpilof-cmd.github.io/st-matthew-reindeer-journey/ (GitHub Pages, once enabled)
 
@@ -89,3 +89,8 @@ Simulated results (1945-1976):
 Replaces the watercolour look. The scene is rendered with realistic colours, then passed through a 1960s-70s 16mm colour-film shader (`buildPost` / `renderFrame`): soft optics, halation, film contrast curve, slightly muted colour with warm highlights and cool shadows, lifted blacks, vignette, grain, dust, gate weave, flicker and optional TV scanlines. Season changes show documentary title cards. Menus use dark 1970s TV panels.
 - Realism: textured and bump-mapped tundra (High detail), grass blades, basalt rocks, overcast cloud layer, dark Bering Sea with moving ripples, real seasonal tundra colours (olive summer, golden-russet autumn, white winter), reindeer with darker legs, pale belly, white rump and mane, velvet antlers in summer and polished in autumn.
 - Settings: Picture detail (High/Medium/Low), Film grain and flicker, TV scanlines, Documentary title cards. Detail steps down automatically if the game runs below about 22 frames per second. A class link's "Lighter" picture option sets Medium detail and turns film effects off.
+
+## Animated reindeer (v8)
+- Models: Quaternius, "Ultimate Animated Animals" pack (Stag for adults, Deer for calves), **CC0 1.0 public domain** (`models/LICENSE-Quaternius.txt`). Converted to `models/reindeer.glb` and `models/calf.glb` by `tools/import_models.py`, keeping only the Walk, Gallop, Idle, Idle_2, Idle_Headlow and Eating animations.
+- Recoloured as reindeer in the game: grey-brown coat, cream neck, belly and rump, dark hooves; calves reddish-brown. Both sexes carry antlers (smaller on cows); antlers grow through spring and summer in dark velvet, turn pale in autumn, and bulls shed theirs after the rut.
+- Loaded with three.js GLTFLoader and SkeletonUtils (r128; copies in `vendor/`). If the models cannot load, the game falls back to the simple built-in shapes.
