@@ -521,7 +521,7 @@ function endDeer(){for(const k in PART){const m=PART[k];m.count=cnt[k];m.instanc
 const RD={ready:false,src:{},live:new Set()};
 const CREAM=new THREE.Color(.86,.83,.76),TAN=new THREE.Color(.66,.52,.38);
 function loadReindeer(){if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;const ld=new THREE.GLTFLoader();
-  const get=n=>new Promise((res,rej)=>ld.load('models/'+n+'.glb',res,undefined,rej));
+  const one=u=>new Promise((res,rej)=>ld.load(u,res,undefined,rej)),get=n=>one('models/'+n+'.glb').catch(()=>one('models/'+n+'.json'));
   Promise.all([get('reindeer'),get('calf')]).then(([a,b])=>{RD.src.adult=a;RD.src.calf=b;RD.ready=true}).catch(e=>console.warn('Reindeer models unavailable; using simple shapes.',e))}
 function rdMake(kind){const g=RD.src[kind],o=THREE.SkeletonUtils.clone(g.scene),mats={main:[],light:[],horn:[]};let horns=null,hornMesh=null;
   o.traverse(n=>{if(n.name==='Stag_Horns')horns=n;if(!n.isMesh)return;n.castShadow=det().shadow>0;n.frustumCulled=false;
