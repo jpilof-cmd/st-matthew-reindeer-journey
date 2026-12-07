@@ -1,4 +1,4 @@
-# St. Matthew: A Reindeer's Journey (browser prototype, v5)
+# St. Matthew: A Reindeer's Journey (browser prototype, v6)
 
 **Play:** https://jpilof-cmd.github.io/st-matthew-reindeer-journey/ (GitHub Pages, once enabled)
 
@@ -71,3 +71,16 @@ Also fixed in v4: natural season changes skipped a season (for example spring to
 - **Weather**: Bering Sea summer fog; summer wildflowers in purples, pinks and blues.
 - The herd simulation uses the main island only (reindeer never reached Hall Island).
 
+
+## Steward and History modes (v6)
+- **Steward mode** (default): how richly the herd feeds during the autumn rut (where the player leads it) sets next spring's calving rate, from about 4% on lean ridges to full calving on rich lowlands. Lichen regrows faster on ground not grazed that year. The herd stays close to its leader. The memory map has a lichen-health view. The yearly survey warns when the herd passes about 1,600, near the published long-term estimate of 1,670.
+- **History mode**: the herd always calves fully, as the real one did.
+- **The 1963-64 winter** is a record-snow winter in both modes (with "Historical winters" on). Bulls die more often in hard winters, and calves need bulls. In History mode the herd falls from about 2,900 to about 60 and, like the real herd (one infertile male left), never breeds again.
+- After that winter, and in spring 1966, the survey compares the player's herd with the real one.
+
+Simulated results (1945-1976):
+| Strategy | 1963 | after 1963-64 | 1976 |
+|---|---|---|---|
+| History mode | ~2,900 | ~80 (real: 42 by 1966) | ~10, dying out |
+| Steward, careless (rich autumns, never moving) | ~2,700 | ~1,150 | crashed again (~300) |
+| Steward, adaptive (rich autumns while small, lean as it nears 1,600, moving) | ~1,650 | ~1,600 | ~1,550, lichen 64% |
