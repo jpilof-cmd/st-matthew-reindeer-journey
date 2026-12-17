@@ -94,3 +94,11 @@ Replaces the watercolour look. The scene is rendered with realistic colours, the
 - Models: Quaternius, "Ultimate Animated Animals" pack (Stag for adults, Deer for calves), **CC0 1.0 public domain** (`models/LICENSE-Quaternius.txt`). Converted to `models/reindeer.glb` and `models/calf.glb` by `tools/import_models.py`, keeping only the Walk, Gallop, Idle, Idle_2, Idle_Headlow and Eating animations.
 - Recoloured as reindeer in the game: grey-brown coat, cream neck, belly and rump, dark hooves; calves reddish-brown. Both sexes carry antlers (smaller on cows); antlers grow through spring and summer in dark velvet, turn pale in autumn, and bulls shed theirs after the rut.
 - Loaded with three.js GLTFLoader and SkeletonUtils (r128; copies in `vendor/`). If the models cannot load, the game falls back to the simple built-in shapes.
+
+## Ground detail (v10)
+Kept true to the real, treeless island (the owner chose realism over adding trees):
+- **Tall sedge** in wet, rich lowlands and near water; **short tundra grass** elsewhere.
+- **Dwarf willows** (Salix ovalifolia, S. fuscescens): low, twisted shrubs in sheltered and wet spots; green in summer, yellow then orange in autumn, bare in winter.
+- **Rocks**: boulder fields, scattered basalt stones, some with orange crust lichen, and gravel on slopes and beaches.
+- **Bare soil**: frost-boil patches on flat ground, plus more bare ground where grazing has stripped the lichen.
+- **Driftwood**: weathered, silver-grey logs (some with root wads) and dried kelp along the beaches, carried in by the Bering Sea.

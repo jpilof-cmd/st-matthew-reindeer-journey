@@ -560,7 +560,7 @@ function rdUpdate(d,dt,isPlayer){
 function drawHerdModels(dt){const keep=new Set([player,...npcs]);rdUpdate(player,dt,true);for(const d of npcs)rdUpdate(d,dt,false);for(const d of[...RD.live])if(!keep.has(d))rdFree(d)}
 
 /* distant bands, sea ice, ground detail */
-let flowers,bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts;
+let flowers,bands,ice,tufts,lichens,rocks,marker,motherRing,sniffPts,tallGrass,pebbles,dirt,willowWood,willowLeaf,logs,rootLogs,kelp,BEACH=[];
 function buildExtras(){
   const bg=mergeGeos([new THREE.SphereGeometry(1,8,6).scale(.31,.33,.72).translate(0,1,0),new THREE.SphereGeometry(1,6,5).scale(.13,.15,.28).translate(0,.5,1.02),new THREE.CylinderGeometry(.12,.12,.6,5).rotateX(.9).translate(0,.8,.75),...[[.17,.47],[-.17,.47],[.17,-.5],[-.17,-.5]].map(([x,z])=>new THREE.CylinderGeometry(.055,.045,.85,5).translate(x,.45,z))]);
   bands=new THREE.InstancedMesh(bg,new THREE.MeshLambertMaterial({color:0x5a5047}),320);bands.count=0;bands.frustumCulled=false;scene.add(bands);
@@ -573,6 +573,28 @@ function buildExtras(){
   rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),new THREE.MeshLambertMaterial({color:0x48464a}),450);
   for(const m of[tufts,lichens,rocks]){m.count=0;m.frustumCulled=false;m.receiveShadow=true;scene.add(m)}
   rocks.castShadow=true;
+  // Tall sedge and grass: wet lowlands, stream banks and lake shores
+  tallGrass=new THREE.InstancedMesh(mergeGeos([...Array(18)].map((_,i)=>{const a=i*2.4,rr=.04+(i%5)*.035,h=.38+(i%6)*.07;return new THREE.PlaneGeometry(.028,h).translate(0,h/2,0).rotateZ(((i%3)-1)*.28).rotateX(((i%4)-1.5)*.16).rotateY(a).translate(Math.cos(a)*rr,0,Math.sin(a)*rr)})),new THREE.MeshLambertMaterial({color:0x7f8f48,side:THREE.DoubleSide}),2600);
+  // Small stones and gravel, mostly on slopes, ridges and beaches
+  pebbles=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.14,0),new THREE.MeshLambertMaterial({color:0xffffff}),1400);
+  // Bare soil: frost boils on the flats, trails and patches where lichen has been grazed away
+  const dg=new THREE.CircleGeometry(1,10);{const pa=dg.attributes.position;for(let i=1;i<pa.count;i++){const f=.75+hash2(i,3)*.45;pa.setX(i,pa.getX(i)*f);pa.setY(i,pa.getY(i)*f)}}dg.rotateX(-Math.PI/2);
+  dirt=new THREE.InstancedMesh(dg,new THREE.MeshLambertMaterial({color:0xffffff,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:.92,depthWrite:false}),700);dirt.renderOrder=1;
+  // Dwarf willows (Salix ovalifolia, S. fuscescens): prostrate, twisted woody shrubs a few inches high
+  const wb=[],wl=[];for(let i=0;i<6;i++){const a=i*1.05+hash2(i,7)*.5,L2=.35+hash2(i,2)*.35,e=new THREE.Vector3(Math.cos(a)*L2,.08+hash2(i,9)*.1,Math.sin(a)*L2),m=new THREE.Vector3(Math.cos(a+.4)*L2*.5,.12,Math.sin(a+.4)*L2*.5);
+    wb.push(cylBetween(new THREE.Vector3(0,.02,0),m,.03,.022),cylBetween(m,e,.022,.012));for(let j=0;j<3;j++){const t=.45+j*.25,q=new THREE.Vector3().lerpVectors(m,e,t);wl.push(new THREE.IcosahedronGeometry(.07+hash2(i,j)*.04,0).scale(1.3,.55,1).translate(q.x,q.y+.03,q.z))}}
+  willowWood=new THREE.InstancedMesh(mergeGeos(wb),new THREE.MeshLambertMaterial({color:0x5a4a3c}),380);willowLeaf=new THREE.InstancedMesh(mergeGeos(wl),new THREE.MeshLambertMaterial({color:0x6f8a3c}),380);
+  // Weathered driftwood carried in by the Bering Sea, and dried kelp, on the beaches
+  const lg=new THREE.CylinderGeometry(.19,.23,3.5,10,4,false);{const pa=lg.attributes.position;for(let i=0;i<pa.count;i++){const y=pa.getY(i),w=1+(hash2(i,1)-.5)*.12;pa.setX(i,pa.getX(i)*w);pa.setZ(i,pa.getZ(i)*w)}}lg.rotateZ(Math.PI/2);lg.computeVertexNormals();
+  logs=new THREE.InstancedMesh(lg,new THREE.MeshLambertMaterial({color:0xffffff}),260);
+  rootLogs=new THREE.InstancedMesh(mergeGeos([...Array(7)].map((_,i)=>{const a=i/7*6.283;return cylBetween(new THREE.Vector3(0,0,0),new THREE.Vector3(.25+hash2(i,4)*.3,Math.cos(a)*(.9+hash2(i,6)*.6),Math.sin(a)*(.9+hash2(i,6)*.6)),.18,.05)})),new THREE.MeshLambertMaterial({color:0xffffff}),90);
+  kelp=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.4,0).scale(1.6,.18,.9),new THREE.MeshLambertMaterial({color:0x3a3a22}),300);
+  for(const m of[tallGrass,pebbles,dirt,willowWood,willowLeaf,logs,rootLogs,kelp]){m.count=0;m.frustumCulled=false;m.receiveShadow=true;scene.add(m)}
+  for(const m of[logs,rootLogs,willowWood])m.castShadow=det().shadow>0;
+  // per-instance colours, sized to each mesh's full capacity (setColorAt sizes by the current count)
+  for(const m of[pebbles,dirt,logs,rootLogs,rocks])m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count*3).fill(1),3);rocks.material.color.set(0xffffff);
+  // beach cells: low land right at the shore
+  for(const k of landIdx){if(HM[k]>9||SLOPE[k]>.7)continue;const i=k%GX,j=(k/GX)|0;let sea=false;for(let dj=-1;dj<=1&&!sea;dj++)for(let di=-1;di<=1;di++){const u=clamp(j+dj,0,GY-1),v=clamp(i+di,0,GX-1);if(!LAND[u*GX+v]){sea=true;break}}if(sea)BEACH.push(k)}
   marker=new THREE.Mesh(new THREE.RingGeometry(.7,1,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xcfd69a,transparent:true,opacity:.8,depthWrite:false}));marker.visible=false;scene.add(marker);
   motherRing=new THREE.Mesh(new THREE.RingGeometry(1.1,1.35,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf2e6c8,transparent:true,opacity:.45,depthWrite:false}));motherRing.visible=false;scene.add(motherRing);
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(600*3),3));sg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(600*3),3));
@@ -584,20 +606,41 @@ function buildSnow(){const n=3000,p=new Float32Array(n*3);for(let i=0;i<n;i++){p
 
 let detailAt={x:1e9,z:1e9},detailTimer=0;
 function rebuildDetail(cx,cz){
-  const R=det().R,cellS=2.3*Math.sqrt(46/det().R),sn=snowSeason(state.t),vis=1-sn*.85,bloom=state.t>.6&&state.t<2.15?smooth(.6,1,state.t)*(1-smooth(1.8,2.15,state.t)):0;let nt=0,nl=0,nr=0,nf=0;
+  const R=det().R,cellS=2.3*Math.sqrt(46/det().R),sn=snowSeason(state.t),vis=1-sn*.85,bloom=state.t>.6&&state.t<2.15?smooth(.6,1,state.t)*(1-smooth(1.8,2.15,state.t)):0;let nt=0,nl=0,nr=0,nf=0,ng=0,np=0,nd=0,nw=0;const RC=ROCKC;
   const i0=Math.floor((cx-R)/cellS),i1=Math.ceil((cx+R)/cellS),j0=Math.floor((cz-R)/cellS),j1=Math.ceil((cz+R)/cellS);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
     const h1=hash2(i*7+3,j*13+1),h2=hash2(i*5+11,j*3+7),h3=hash2(i+91,j*17+5);
     const px=(i+h1)*cellS,pz=(j+h2)*cellS,dx=px-cx,dz=pz-cz;if(dx*dx+dz*dz>R*R)continue;
     const y=heightAt(px,pz);if(y<.45||lakeAt(px,pz)&&y<lakeAt(px,pz).level+.1)continue;
     const k=nearestV(px,pz);if(!LAND[k])continue;const sl=SLOPE[k];
-    if(h3<.015+smooth(.6,1.4,sl)*.28){if(nr<450){const s=.3+h1*1.1;local(px,y+.1*s,pz,s,s*.7,s*1.1,h2,h3*6,h1);rocks.setMatrixAt(nr++,_t)}continue}
+    const h4=hash2(i*13+7,j*5+3),h5=hash2(i*3+29,j*19+11),field=vnoise(px/26,pz/26),beachy=HM[k]<6;
+    // boulder fields, scattered stones and gravel (volcanic basalt, some with orange crust lichen)
+    if(h3<.015+smooth(.6,1.4,sl)*.28+smooth(.72,.9,field)*.06){if(nr<450){const s=(.3+h1*1.1)*(field>.8?1.5:1);local(px,y+.1*s,pz,s,s*.7,s*1.1,h2,h3*6,h1);rocks.setMatrixAt(nr,_t);rocks.setColorAt(nr++,RC[h4<.14?3:h4<.5?0:h4<.8?1:2])}continue}
+    if(h4<.05+smooth(.5,1.2,sl)*.18+(beachy?.25:0)&&np<1400){const s=.5+h5*1.4;local(px+(h5-.5),y+.03,pz+(h4-.5),s,s*.6,s,h1*3,h2*6,0);pebbles.setMatrixAt(np,_t);pebbles.setColorAt(np++,RC[h5<.5?0:1]);}
     if(vis<.08)continue;
+    // bare soil: frost-boil patches on flat ground, and where grazing has stripped the lichen
+    const boil=smooth(.68,.8,vnoise(px/14+40,pz/14))*(sl<.35?1:0),grazed=LMAX[k]*(1-L[k]);
+    if(nd<700&&h5<.012+boil*.09+grazed*.35&&sn<.5){const s=.8+h1*1.9;local(px,y+.04,pz,s,1,s*(.7+h2*.5),0,h3*6,0);dirt.setMatrixAt(nd,_t);dirt.setColorAt(nd++,DIRTC[(h4*3)|0]);continue}
+    // dwarf willows: sheltered hollows and wet ground near water
+    if(nw<380&&h5>.985-SHELTER[k]*.03-smooth(.6,.95,SMAX[k])*.02){const s=(.8+h1*.9)*(1-sn*.6);local(px,y,pz,s,s,s,0,h2*6,0);willowWood.setMatrixAt(nw,_t);willowLeaf.setMatrixAt(nw++,_t);continue}
+    // tall sedge meadows where the ground is wet and rich; short tundra grass elsewhere
+    const tall=smooth(.5,.75,SMAX[k]*S[k]*.8+(vnoise(px/18,pz/18)-.5)*.5)*(sl<.5?1:0);
+    if(tall>.05&&h4<tall*.9&&ng<2600){const s=(.9+h1*.7)*(1-sn*.8),hgt=.85+h2*.5;local(px,y,pz,s,s*hgt,s,(h2-.5)*.2,h1*6,0);tallGrass.setMatrixAt(ng++,_t);continue}
     if(h3<.03+LMAX[k]*L[k]*.6*(sl<1?1:.2)){if(nl<2200){const s=(.6+h2*.9)*vis;local(px,y,pz,s,s,s,0,h1*6,0);lichens.setMatrixAt(nl++,_t)}}
     else if(bloom>.05&&h3>.9&&hash2(i*3+1,j*11+2)<bloom*.75&&nf<1800){const fc=FLOWER[(hash2(i,j*7)*FLOWER.length)|0];local(px,y+.12,pz,1,1,1,0,0,0);flowers.setMatrixAt(nf,_t);flowers.setColorAt(nf++,fc)}
     else if(h3<.25+SMAX[k]*S[k]*.65){if(nt<3600){const s=(.6+h1*.9)*vis;local(px,y,pz,s,s*(.7+h2*.8),s,(h2-.5)*.4,h1*6,0);tufts.setMatrixAt(nt++,_t)}}
   }
-  tufts.count=nt;lichens.count=nl;rocks.count=nr;flowers.count=nf;if(flowers.instanceColor)flowers.instanceColor.needsUpdate=true;for(const m of[tufts,lichens,rocks,flowers])m.instanceMatrix.needsUpdate=true;detailAt={x:cx,z:cz};
+  tufts.count=nt;lichens.count=nl;rocks.count=nr;flowers.count=nf;tallGrass.count=ng;pebbles.count=np;dirt.count=nd;willowWood.count=nw;willowLeaf.count=nw;
+  // driftwood and kelp along nearby beaches (seen from farther away)
+  let nlg=0,nrl=0,nk=0;const RB=Math.max(120,R*2.2);
+  for(const k of BEACH){const bx=vX(k),bz=vZ(k);if(Math.abs(bx-cx)>RB||Math.abs(bz-cz)>RB)continue;const n=(hash2(k,17)*4)|0;
+    for(let q=0;q<n;q++){const a=hash2(k,q*7+1),b=hash2(k,q*13+5),x=bx+(a-.5)*CELL,z=bz+(b-.5)*CELL,y=heightAt(x,z);if(y<.25)continue;const c=hash2(k,q+31);
+      if(c<.6&&nlg<260){const len=1.6+hash2(k,q+3)*4.5,r=.14+hash2(k,q+9)*.2;local(x,y+r*.7,z,len/3.5,r/.21,r/.21,0,hash2(k,q)*6.28,(hash2(k,q+2)-.5)*.15);logs.setMatrixAt(nlg,_t);logs.setColorAt(nlg++,LOGC[(hash2(k,q+4)*3)|0]);
+        if(c<.16&&nrl<90){_m.copy(_t);rootLogs.setMatrixAt(nrl,_m.multiplyMatrices(_m,local(1.75,0,0,r*1.3/(len/3.5),.273,.273,0,0,0)));rootLogs.setColorAt(nrl++,LOGC[(hash2(k,q+4)*3)|0])}}
+      else if(nk<300&&sn<.6){local(x,y+.03,z,.8+c,1,.8+a,0,b*6.28,0);kelp.setMatrixAt(nk++,_t)}}}
+  logs.count=nlg;rootLogs.count=nrl;kelp.count=nk;
+  for(const m of[rocks,pebbles,dirt,logs,rootLogs])if(m.instanceColor)m.instanceColor.needsUpdate=true;
+  for(const m of[tufts,lichens,rocks,flowers,tallGrass,pebbles,dirt,willowWood,willowLeaf,logs,rootLogs,kelp])m.instanceMatrix.needsUpdate=true;detailAt={x:cx,z:cz};
 }
 function placeBands(){
   const N=popTotal(),n=clamp(Math.round((N-45)/20),0,320);let c=0;
@@ -609,6 +652,7 @@ function placeBands(){
 
 /* ================= real-world scenery: streams, LORAN station, wildlife ================= */
 // Summer tundra flowers on St. Matthew are purples, pinks and blues (with a few yellows).
+const ROCKC=[0x5e5a56,0x74706a,0x8a857c,0xb4823f].map(h=>new THREE.Color(h)),DIRTC=[0x7a6650,0x8a7660,0x655442].map(h=>new THREE.Color(h)),LOGC=[0xc9c2b6,0xb0a898,0x958c7e].map(h=>new THREE.Color(h));
 const FLOWER=[0x9b7bc4,0xc58ab8,0x7a96d0,0xb46aa8,0xd8c25a,0x8d7fd6].map(h=>new THREE.Color(h));
 function buildStreams(){const mat=new THREE.MeshBasicMaterial({color:0x4f6c76,transparent:true,opacity:.9,depthWrite:false});
   for(const st of WORLD.streams){const P=st.map(q=>{const w=pxToWorld(q[0],q[1]);return[w.x,w.z]});const pos=[],idx=[];let n=0;
@@ -1099,7 +1143,8 @@ function updateLook(dt){
   const ia=iceAmount(t);const P=ice.userData.p;for(let i=0;i<P.length;i++){const p=P[i],s=p[2]*ia;local(p[0],.1,p[1],s||.001,1,(s||.001)*.8,0,p[3],0);ice.setMatrixAt(i,_t)}ice.instanceMatrix.needsUpdate=true;ice.visible=ia>.01;
   if(streamMeshes.length)streamMeshes[0].material.color.setHex(snowSeason(t)>.5?0xd6dce0:0x4f6c76);
   for(const l of LAKES)if(l.mesh)l.mesh.material.color.setHex(snowSeason(t)>.5?0xcdd6dc:0x3c5662);
-  const sg=blendSedge(t);tufts.material.color.setRGB(sg[0]*.85,sg[1]*.85,sg[2]*.8);if(terrainMesh.material.bumpMap)terrainMesh.material.bumpScale=.07*(1-.8*snowSeason(t));const sn=snowSeason(t);lichens.material.color.setRGB(lerp(.8,.93,sn),lerp(.81,.95,sn),lerp(.68,.97,sn));
+  const sg=blendSedge(t);tufts.material.color.setRGB(sg[0]*.85,sg[1]*.85,sg[2]*.8);tallGrass.material.color.setRGB(Math.min(1,sg[0]*1.25),Math.min(1,sg[1]*1.18),sg[2]*.95);
+  {const leafy=t>.55&&t<2.75;willowLeaf.visible=leafy;willowLeaf.material.color.set(t<1.9?0x6f8a3c:t<2.4?0xc9a436:0xa8742e)}if(terrainMesh.material.bumpMap)terrainMesh.material.bumpScale=.07*(1-.8*snowSeason(t));const sn=snowSeason(t);lichens.material.color.setRGB(lerp(.8,.93,sn),lerp(.81,.95,sn),lerp(.68,.97,sn));
   // snowfall
   const snowing=state&&!$('hud').hidden?clamp((t>=2.85&&t<4?.35:t<.35?.2:0)+storm,0,1):0;snow.visible=snowing>.01;
   if(snow.visible){const a=snow.geometry.attributes.position.array,n=Math.floor(3000*(settings.reduced?.4:1)*snowing),wind=1.5+storm*14;snow.geometry.setDrawRange(0,n);for(let i=0;i<n;i++){a[i*3+1]-=dt*(2.2+storm*3);a[i*3]+=dt*wind*.9;a[i*3+2]+=dt*wind*.4;if(a[i*3+1]<0){a[i*3+1]=40;a[i*3]=(Math.random()-.5)*90;a[i*3+2]=(Math.random()-.5)*90}if(a[i*3]>45)a[i*3]-=90}snow.geometry.attributes.position.needsUpdate=true;snow.position.set(camera.position.x,camera.position.y-14,camera.position.z)}
